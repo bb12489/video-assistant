@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
-import {
+import { Cctv,
   Clapperboard, Compass, Cpu, Database, EllipsisVertical, Eye, EyeOff, Folder,
   House, Info, Palette, Search, Server, Settings, SquarePen, TvMinimal, Users,
 } from 'lucide-vue-next'
@@ -45,7 +45,7 @@ function onVaToast(e) {
 // (compass/search/folder/settings) más los equivalentes para las secciones VA.
 const icons = {
   compass: Compass, search: Search, folder: Folder, clapperboard: Clapperboard,
-  'tv-minimal': TvMinimal, database: Database, cpu: Cpu, house: House,
+  'tv-minimal': TvMinimal, cctv: Cctv, database: Database, cpu: Cpu, house: House,
   settings: Settings, palette: Palette, users: Users, server: Server, info: Info,
 }
 
@@ -88,6 +88,7 @@ const sections = [
     items: [
       { to: '/', icon: 'compass', title: 'nav.discover' },
       { to: '/players', icon: 'tv-minimal', title: 'nav.players' },
+      { to: '/cameras', icon: 'cctv', title: 'nav.cameras' },
       { to: '/search', icon: 'search', title: 'nav.search', badge: 'Ctrl K' },
       { to: '/browse', icon: 'folder', title: 'nav.browse' },
     ],

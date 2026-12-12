@@ -147,7 +147,7 @@ Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
 
 ## Status
 
-Last updated: 2026-12-12 (camera source added on `feature/camera-source`).
+Last updated: 2026-12-12 (camera UI added on `feature/camera-ui`, stacked on `feature/camera-source`).
 
 ### Branches
 
@@ -203,6 +203,13 @@ work did not create; untouched. New work: branch off `master`.
   The server sets no frame-blocking headers (checked by grep). Never run in a
   real HA.
 
+- **Cameras page** (`web/src/views/CamerasView.vue`, route `/cameras`, sidebar
+  item after Players): grid of snapshots (refreshed every 10 s while the tab is
+  visible; a failed snapshot shows a placeholder), click a camera to play it on
+  the player selected in the bar (or pick another from the card menu), per-server
+  error banner, dialog to add a go2rtc server, chips to remove one. English and
+  Spanish. Rendered with a mocked API in headless Chromium only; the web player
+  (browser as target) with a live relay is untested.
 - **Camera source** (`camera` target kind, go2rtc): `POST /api/sources/go2rtc`
   (`name, url, username?, password?`; checks it really is go2rtc by listing its
   streams), `PUT /api/sources/{id}` to edit, `GET /api/cameras` (every go2rtc
@@ -227,8 +234,7 @@ work did not create; untouched. New work: branch off `master`.
   read from its source, not called. Live fMP4/TS from the relay on a real Cast
   device is untested. Latency is unmeasured. The Basic auth header for go2rtc is
   visible in the process list on the VA host.
-- **No UI for cameras yet** (add server, camera grid with snapshots, play
-  button): API only. No Home Assistant camera entities, no PTZ, no recording.
+- No Home Assistant camera entities, no PTZ, no recording, no motion events.
 
 - **The HA panel has never run in a real Home Assistant.** Login inside the frame
   uses the server's cookie (SameSite=lax), which only works when HA and the
@@ -274,8 +280,8 @@ work did not create; untouched. New work: branch off `master`.
    first when no local source), more apps' search patterns.
 2. Players overview: remaining parts (handoff playback status; art for Plex items;
    check the panel in a real HA).
-3. Cameras follow-ups: UI (add server, grid with snapshots, play), HA integration
-   support, WebRTC/HLS for the built-in player.
+3. UniFi Protect provider (see notes below), then camera follow-ups: HA
+   integration support, WebRTC/HLS for the built-in player.
 4. Apple TV player and handoff providers (AirPlay and `pyatv`).
 5. Built-in Home Assistant player (see Requirements below).
 6. Title-level links only where a reliable ID source exists.
@@ -310,6 +316,28 @@ work did not create; untouched. New work: branch off `master`.
 - **Companion app** (like Music Assistant's): scratched for now, comes later.
   Do not design for it yet. The players overview inside Home Assistant is still
   wanted; a standalone companion app is not.
+
+### UniFi Protect provider: findings (documentation only, nothing run)
+
+Works today without a provider: enable RTSP on the camera in Protect and add it
+to go2rtc with an `rtspx://` URL (go2rtc's README says to use `rtspx://` for
+UniFi, which skips HTTPS verification). A native provider would add discovery,
+snapshots and motion events. What was read (Ubiquiti developer docs, an OpenAPI
+copy, uiprotect discussion #442, a third-party module):
+- Official Integration API, local base `https://<console>/proxy/protect/integration`,
+  routes under `/v1/`. API key is created in the console (Settings -> Control
+  Plane -> Integrations). **The exact header name was not confirmed** (believed
+  `X-API-KEY`); test it first.
+- `GET /v1/cameras` (list, no stream URLs), `GET /v1/cameras/{id}/snapshot`
+  (`channel`, `highQuality`; 503 when offline), `POST /v1/cameras/{id}/rtsps-stream`
+  with `qualities` (high/medium/low/package) creates the RTSPS URLs, `GET` reads
+  them; `GET /v1/subscribe/events` and `/v1/subscribe/devices` are WebSockets.
+- No browser-playable stream: RTSPS only, so video still goes through go2rtc or
+  VA's ffmpeg relay. Self-signed certificate on the console likely needs
+  verification off (as go2rtc does for `rtspx`).
+- Design idea: a `unifi_protect` source kind (url + API key) whose cameras feed
+  the same `camera` target; discovery lists cameras, resolver creates/reads the
+  RTSPS URL, relay reuses `cameras.ffmpeg_cmd` with an RTSPS input.
 
 ### Open decisions
 
