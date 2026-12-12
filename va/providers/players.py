@@ -68,6 +68,23 @@ BUILTIN_PROFILES: dict[str, dict] = {
         "maxh": 720,
         "darr_norm": {"vh": 540, "vb": "2200k", "vmr": "2600k", "ab": "160k", "ac": 2},
     },
+    # Android TV / Google TV con Chromecast integrado. Se REPRODUCE por su
+    # entidad Cast (media_player.play_media con la URL); la entidad de Android
+    # TV Remote del mismo aparato (config `remote_entity`) solo sirve para
+    # lanzar apps y deep links, NO acepta URLs de vídeo. Perfil conservador y
+    # SIN verificar en hardware: el receptor Cast por defecto no demuxea MKV
+    # ni TS crudo, así que esos contenedores van normalizados, y el stream
+    # normalizado es fMP4 (`stream_fmt`) en vez de TS. Aflojar tras probar.
+    "androidtv": {
+        "label": "Android TV (Cast)",
+        "direct_video": ["h264"],
+        "direct_audio": ["aac", "mp3", "opus", "vorbis", "flac"],
+        "direct_containers": ["mp4", "mov", "m4v", "webm"],
+        "max_width": 1920,
+        "maxh": 1080,
+        "stream_fmt": "mp4",
+        "darr_norm": {"vh": 540, "vb": "2200k", "vmr": "2600k", "ab": "160k", "ac": 2},
+    },
     # grupo de pantallas: no reproduce por sí mismo, hace de abanico hacia
     # sus miembros (cada uno resuelve con SU perfil)
     "group": {

@@ -1,4 +1,33 @@
 {
+  "androidtv": {
+    "darr_norm": {
+      "ab": "160k",
+      "ac": 2,
+      "vb": "2200k",
+      "vh": 540,
+      "vmr": "2600k"
+    },
+    "direct_audio": [
+      "aac",
+      "mp3",
+      "opus",
+      "vorbis",
+      "flac"
+    ],
+    "direct_containers": [
+      "mp4",
+      "mov",
+      "m4v",
+      "webm"
+    ],
+    "direct_video": [
+      "h264"
+    ],
+    "label": "Android TV (Cast)",
+    "max_width": 1920,
+    "maxh": 1080,
+    "stream_fmt": "mp4"
+  },
   "browser": {
     "darr_norm": {
       "ab": "160k",
