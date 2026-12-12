@@ -184,7 +184,7 @@ Last updated: 2026-12-12.
 1. Handoff ladder: one provider per streaming app, strategies title link ->
    search link -> app launch, in versioned data files; resolver reports the
    level reached; "test this app" probe. Start with Android TV, search level.
-2. Cross-client play status (see Requirements below).
+2. Players overview inside Home Assistant (see Requirements below).
 3. Camera source provider (go2rtc, WebRTC/HLS).
 4. Apple TV player and handoff providers (AirPlay and `pyatv`).
 5. Built-in Home Assistant player (see Requirements below).
@@ -193,16 +193,21 @@ Last updated: 2026-12-12.
 
 ### Requirements from the owner (not yet designed in detail)
 
-- **Play status visible everywhere.** Whatever client looks at Video Assistant
-  (the HA integration, a companion app, the web UI) must see the same live
-  play status. Today `playback.now_playing()` builds a per-player snapshot by
-  polling HA states (`GET` in `routers/playback.py`), and there is **no push
-  channel** (no SSE/WebSocket from VA). Likely shape: one status model per
-  player (state, title, position, duration, via direct/proxy/handoff, source)
-  and a push stream every client subscribes to, with the HA integration's
-  coordinator as one consumer. Limit to remember: after a handoff to a
-  streaming app we only know "app opened" plus whatever the player's own HA
-  entity reports.
+- **Players overview with live play status, like Music Assistant.** Opening
+  Video Assistant (its UI inside Home Assistant, the web UI, or a companion
+  app) shows every player and what each is playing right now: title, state,
+  progress, and controls. This is the owner's clarification of an earlier
+  broader wording, so it is a screen first, not a protocol.
+  - **Already exists in the web UI (upstream):** `PlayerBar.vue`,
+    `PlayersPopup.vue`, `PlayersView.vue` read `nowPlaying` from
+    `web/src/lib/players.js`, which polls `GET` now-playing
+    (`playback.now_playing()` builds it from HA states plus VA's live session).
+  - **Still missing:** (1) showing that UI inside Home Assistant (an HA panel or
+    add-on ingress, as Music Assistant does); (2) status of handoff playback
+    (after opening a streaming app we only know "app opened" plus what the
+    player's own HA entity reports); (3) a stable status API for a companion
+    app. A push stream (SSE/WebSocket) is an optimization over polling, not
+    required for this.
 - **Built-in player inside Home Assistant**, like Music Assistant: the server
   acts as a player itself (the existing web player), hosted in an HA panel or
   dashboard card, plus a media browser in the integration. Browsers decode
