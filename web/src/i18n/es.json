@@ -22,19 +22,23 @@
     "nothing": "No reproduce nada"
   },
   "cameras": {
-    "hint": "Capturas en vivo de tus servidores go2rtc. Pulsa una cámara para verla en el reproductor seleccionado.",
-    "addServer": "Añadir servidor go2rtc",
+    "hint": "Capturas en vivo de tus servidores go2rtc y UniFi Protect. Pulsa una cámara para verla en el reproductor seleccionado.",
+    "addServer": "Añadir servidor de cámaras",
     "empty": "Aún no hay servidor de cámaras. Añade un servidor go2rtc para ver aquí sus cámaras.",
     "noStreams": "Conectado, pero go2rtc aún no tiene streams.",
     "name": "Nombre",
-    "url": "Dirección de go2rtc",
+    "url": "Dirección del servidor",
     "urlHint": "Por ejemplo http://192.168.1.20:1984",
     "username": "Usuario (si go2rtc lo pide)",
     "password": "Contraseña",
     "cancel": "Cancelar",
     "add": "Añadir",
     "remove": "Quitar",
-    "confirmRemove": "¿Quitar el servidor go2rtc «{name}»?"
+    "confirmRemove": "¿Quitar el servidor go2rtc «{name}»?",
+    "urlHintProtect": "Tu consola, por ejemplo https://192.168.1.1",
+    "apiKey": "Clave de API",
+    "apiKeyHint": "Se crea en la consola: Ajustes, Control Plane, Integraciones.",
+    "verifyTls": "Verificar el certificado de la consola (déjalo sin marcar si es autofirmado)"
   },
   "nav": {
     "cameras": "Cámaras",

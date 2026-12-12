@@ -1,6 +1,6 @@
 """Endpoints de fuentes de ficheros (local/NFS/CIFS) y Dispatcharr.
 
-Fuente = Source(kind=local|nfs|cifs|dispatcharr|go2rtc) con config_json:
+Fuente = Source(kind=local|nfs|cifs|dispatcharr|go2rtc|unifi_protect) con config_json:
   local        {path}
   nfs          {server, export, options}
   cifs         {server, share, username, password, options}
@@ -39,7 +39,7 @@ def _json(s: Source) -> dict:
         sub = f"{cfg.get('server')}:{cfg.get('export')}"
     elif s.kind == "cifs":
         sub = f"\\\\{cfg.get('server')}\\{cfg.get('share')}"
-    elif s.kind in ("dispatcharr", "go2rtc"):
+    elif s.kind in ("dispatcharr", "go2rtc", "unifi_protect"):
         sub = cfg.get("url", "")
     else:
         sub = ""
@@ -205,6 +205,30 @@ async def add_go2rtc(payload: Go2rtcIn, user: User = Depends(require_user),
     return _json(_add(db, "go2rtc", payload.name, cfg))
 
 
+class ProtectIn(BaseModel):
+    name: str
+    url: str
+    api_key: str
+    verify_tls: bool = False   # consoles usually have a self-signed certificate
+
+
+@router.post("/sources/unifi-protect")
+async def add_protect(payload: ProtectIn, user: User = Depends(require_user),
+                      db: Session = Depends(get_session)):
+    from .. import protect
+    cfg = {"url": payload.url.strip().rstrip("/"), "api_key": payload.api_key.strip(),
+           "verify_tls": payload.verify_tls}
+    if not cfg["url"].startswith(("http://", "https://")):
+        raise HTTPException(400, "la URL debe empezar por http:// o https://")
+    if not cfg["api_key"]:
+        raise HTTPException(400, "falta la clave de API")
+    try:
+        await protect.list_cameras(cfg)      # ¿es Protect? ¿la clave vale?
+    except protect.ProtectError as e:
+        raise HTTPException(400, str(e))
+    return _json(_add(db, "unifi_protect", payload.name, cfg))
+
+
 def _status(s: Source) -> str:
     """Estado visible en la página de configuración de la fuente."""
     cfg = _cfg(s)
@@ -216,7 +240,7 @@ def _status(s: Source) -> str:
 
 
 def _safe_cfg(s: Source) -> dict:
-    return {k: v for k, v in _cfg(s).items() if k not in ("password", "token")}
+    return {k: v for k, v in _cfg(s).items() if k not in ("password", "token", "api_key")}
 
 
 @router.get("/sources/{source_id}")
@@ -296,6 +320,17 @@ async def upd_source(source_id: int, payload: SourceUpdate,
         try:
             await go2rtc.list_streams(new)
         except go2rtc.Go2RtcError as e:
+            raise HTTPException(400, str(e))
+
+    elif s.kind == "unifi_protect":
+        from .. import protect
+        if payload.url is not None:
+            new["url"] = payload.url.strip().rstrip("/")
+        if payload.password:               # reuse the password field for a new API key
+            new["api_key"] = payload.password.strip()
+        try:
+            await protect.list_cameras(new)
+        except protect.ProtectError as e:
             raise HTTPException(400, str(e))
 
     s.config_json = json.dumps(new)

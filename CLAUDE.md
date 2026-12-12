@@ -147,7 +147,7 @@ Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
 
 ## Status
 
-Last updated: 2026-12-12 (camera UI added on `feature/camera-ui`, stacked on `feature/camera-source`).
+Last updated: 2026-12-12 (UniFi Protect provider on `feature/protect-provider`).
 
 ### Branches
 
@@ -159,7 +159,7 @@ work did not create; untouched. New work: branch off `master`.
 
 ### Done
 
-- 140 tests: direct-play decision, profile table (golden), resolve routing,
+- 157 tests: direct-play decision, profile table (golden), resolve routing,
   provider registries, Android TV discovery and format, catalog (fake HTTP).
 - Source provider registry; `resolve()` no longer hard-codes the four kinds.
 - Player kinds registered in `va/providers/players.py`; `PROFILES` is the registry.
@@ -203,6 +203,19 @@ work did not create; untouched. New work: branch off `master`.
   The server sets no frame-blocking headers (checked by grep). Never run in a
   real HA.
 
+- **UniFi Protect provider** (`va/protect.py`, source kind `unifi_protect`):
+  `POST /api/sources/unifi-protect` (`name, url, api_key, verify_tls`; checks the
+  key by listing cameras), `PUT /api/sources/{id}` (url, and a new key sent in the
+  `password` field). Its cameras appear in `GET /api/cameras` (`type`, and per
+  camera `name` = Protect camera id, `label` = display name), snapshots go
+  through `GET /api/cameras/{src}/snapshot?name=<id>`, and playing uses the same
+  `camera` target (`name` = id, optional `label`). The relay asks Protect for the
+  RTSPS address **at connect time** (creating the streams if the console has
+  none), strips the `?enableSrtp` ending, and runs ffmpeg over TCP RTSP. API key
+  is stored in clear in the source config (like the other credentials) and is
+  hidden from `GET /api/sources/{id}`. Verified from the uiprotect source
+  (v25.8.1): header `X-API-KEY`, base `/proxy/protect/integration`, the endpoints
+  above. Cameras page: add dialog has a go2rtc / UniFi Protect switch.
 - **Cameras page** (`web/src/views/CamerasView.vue`, route `/cameras`, sidebar
   item after Players): grid of snapshots (refreshed every 10 s while the tab is
   visible; a failed snapshot shows a placeholder), click a camera to play it on
@@ -229,6 +242,16 @@ work did not create; untouched. New work: branch off `master`.
   expects `camera` too.
 
 ### Not verified / known gaps
+
+- **UniFi Protect has never run against a real console.** Tests use fake HTTP.
+  TLS to the console (self-signed) through ffmpeg's `rtsps` is untested; the
+  RTSP relay command was not exercised against a server either (the attempt to
+  run a locally built go2rtc as a test server was blocked, so the go2rtc client
+  is also still checked against fakes only). The API key grants the full
+  Protect API, not just viewing; Protect keys cannot be limited to read-only
+  (as far as the docs read). The console may name an interface the VA host
+  cannot reach in the RTSPS address (uiprotect has `override_connection_host`
+  for this); not handled.
 
 - **Cameras have never run against a real go2rtc or camera.** go2rtc's API was
   read from its source, not called. Live fMP4/TS from the relay on a real Cast
@@ -280,8 +303,8 @@ work did not create; untouched. New work: branch off `master`.
    first when no local source), more apps' search patterns.
 2. Players overview: remaining parts (handoff playback status; art for Plex items;
    check the panel in a real HA).
-3. UniFi Protect provider (see notes below), then camera follow-ups: HA
-   integration support, WebRTC/HLS for the built-in player.
+3. Camera follow-ups: Protect motion events (`/v1/subscribe/events` WebSocket),
+   HA integration support, WebRTC/HLS for the built-in player.
 4. Apple TV player and handoff providers (AirPlay and `pyatv`).
 5. Built-in Home Assistant player (see Requirements below).
 6. Title-level links only where a reliable ID source exists.
@@ -317,7 +340,7 @@ work did not create; untouched. New work: branch off `master`.
   Do not design for it yet. The players overview inside Home Assistant is still
   wanted; a standalone companion app is not.
 
-### UniFi Protect provider: findings (documentation only, nothing run)
+### UniFi Protect provider: research notes (the provider is built; see Done)
 
 Works today without a provider: enable RTSP on the camera in Protect and add it
 to go2rtc with an `rtspx://` URL (go2rtc's README says to use `rtspx://` for
