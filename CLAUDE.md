@@ -135,21 +135,15 @@ Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
 
 ## Status
 
-Last updated: 2026-12-12 (players overview page and HA panel added).
+Last updated: 2026-12-12 (all work merged to master).
 
-### Branch stack (not merged yet; each builds on the one before)
+### Branches
 
-Open as stacked PRs in the fork: #1 refactor, #2 Android TV, #3 catalog, #4 handoff,
-#5 players page (each targets the branch below; #1 targets `master`). The fork also
-has a `rebranding` branch that this work did not create; untouched.
-
-1. `master`: upstream at `eae66f8` (tag v1.0.0 plus a few commits).
-2. `refactor/provider-interfaces`: tests + provider/player-kind registries.
-3. `feature/androidtv-player`: Android TV kind.
-4. `feature/catalog-layer`: Seerr/TMDB catalog, region + subscriptions settings.
-5. `feature/handoff-ladder`: handoff package and API (Android TV, search level).
-6. `feature/ha-panel-players`: new Players page in the web UI (this repo). The sidebar
-   panel itself is in the integration repo, branch `feature/ha-panel` (v0.7.0).
+2026-12-12: the stack (refactor, Android TV, catalog, handoff, players page) was
+merged into `master` through PRs #1 to #5 in this fork (merge commits). The
+integration repo's sidebar panel PR #1 was merged into its `main`. Nothing was
+run on real hardware first. The fork also has a `rebranding` branch that this
+work did not create; untouched. New work: branch off `master`.
 
 ### Done
 
