@@ -28,6 +28,14 @@ The fork stays independent of upstream; good ideas may go back as PRs later.
 Companion repo: `bb12489/video-assistant-integration` (the HA custom
 integration, forked from adocampo's), which has its own CLAUDE.md.
 
+**Guiding principle (owner, 2026-12-12): Video Assistant should work and look
+like Music Assistant, adapted for video.** Take Music Assistant's model (server
+with providers, players with a queue-less now-playing overview, a UI shown
+inside Home Assistant, an HA integration with a media browser) and apply it to
+video sources and video players. When a design choice is open, ask "what would
+Music Assistant do?" first. This is mostly a direction for the UI and the HA
+integration, which are later items; do not start a visual redesign yet.
+
 ## Architecture in one page
 
 ```
@@ -125,7 +133,7 @@ Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
 
 ## Status
 
-Last updated: 2026-12-12.
+Last updated: 2026-12-12 (handoff ladder added).
 
 ### Branch stack (not merged yet; each builds on the one before)
 
@@ -133,10 +141,11 @@ Last updated: 2026-12-12.
 2. `refactor/provider-interfaces`: tests + provider/player-kind registries.
 3. `feature/androidtv-player`: Android TV kind.
 4. `feature/catalog-layer`: Seerr/TMDB catalog, region + subscriptions settings.
+5. `feature/handoff-ladder`: handoff package and API (Android TV, search level).
 
 ### Done
 
-- 107 tests: direct-play decision, profile table (golden), resolve routing,
+- 121 tests: direct-play decision, profile table (golden), resolve routing,
   provider registries, Android TV discovery and format, catalog (fake HTTP).
 - Source provider registry; `resolve()` no longer hard-codes the four kinds.
 - Player kinds registered in `va/providers/players.py`; `PROFILES` is the registry.
@@ -156,7 +165,26 @@ Last updated: 2026-12-12.
   services you subscribe to and returns `usable` (included-with-subscription
   and subscribed), each with a `handoff` key when the app is known.
 
+- **Handoff ladder** (`va/handoff/`): `strategies.json` (versioned data, per app
+  per platform: package name plus strategies), `registry.py` (loader),
+  `ladder.py` (`run_ladder`: tries title, then search, then launch; falls down a
+  rung when sending raises; reports the level reached), `transport.py` (Android
+  TV: HA `media_player.play_media` on `remote_entity`, type `app` for a package
+  name, `url` for a link), `open.py` (`open_title`: catalog `where_to_watch` ->
+  first usable app we know -> ladder). API: `GET /api/handoff/apps`,
+  `POST /api/handoff/open` (`player_id, media, tmdb_id, title, service?`).
+  Non-Android-TV players get status `unsupported` with a reason.
+  Verified by reading code: androidtvremote2 0.3.3 turns a bare package name
+  into `market://launch?id=<pkg>` and sends anything with a URL scheme as is.
+
 ### Not verified / known gaps
+
+- **Handoff has never run on a device.** Package names and the Netflix/YouTube
+  search URLs are from general knowledge and are all `verified: false`. The
+  Remote protocol is fire-and-forget, so "level reached" means "sent", never
+  "the app handled it" (`confirmed` is always false). Disney+, Max, Prime,
+  Hulu, Apple TV+, Paramount+, Peacock have launch only (no search pattern yet).
+  No title-level links (no reliable id source). No "test this app" probe yet.
 
 - **Catalog code was written from Seerr's source and API spec, not run against
   a live Seerr or TMDB.** Tests use fake HTTP. First thing to do with real
@@ -181,9 +209,9 @@ Last updated: 2026-12-12.
 
 ### Next (in order)
 
-1. Handoff ladder: one provider per streaming app, strategies title link ->
-   search link -> app launch, in versioned data files; resolver reports the
-   level reached; "test this app" probe. Start with Android TV, search level.
+1. Handoff follow-ups: "test this app" probe, confirm patterns on a real Android
+   TV and fill `verified`/`last_confirmed`, call it from the resolver (catalog
+   first when no local source), more apps' search patterns.
 2. Players overview inside Home Assistant (see Requirements below).
 3. Camera source provider (go2rtc, WebRTC/HLS).
 4. Apple TV player and handoff providers (AirPlay and `pyatv`).
@@ -213,6 +241,12 @@ Last updated: 2026-12-12.
   dashboard card, plus a media browser in the integration. Browsers decode
   fewer codecs than Android TV, so expect more transcoding (probably HLS).
   Streaming-app titles stay handoff-only.
+
+### Deferred by the owner
+
+- **Companion app** (like Music Assistant's): scratched for now, comes later.
+  Do not design for it yet. The players overview inside Home Assistant is still
+  wanted; a standalone companion app is not.
 
 ### Open decisions
 
