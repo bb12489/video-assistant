@@ -105,6 +105,12 @@ def profile_of(p: Player) -> dict:
     return json.loads(p.profile_json or "{}") or PROFILES.get(p.kind, PROFILES["generic"])
 
 
+def stream_fmt(p: Player) -> str:
+    """Contenedor del stream normalizado para este reproductor: `ts` (lo que
+    traga el Show) salvo que su perfil pida otro, p. ej. `mp4` para Cast."""
+    return profile_of(p).get("stream_fmt") or "ts"
+
+
 def config_of(p: Player) -> dict:
     import json
     return json.loads(p.config_json or "{}")

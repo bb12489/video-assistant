@@ -6,6 +6,11 @@ sin formularios. Dos familias:
 - **Shows TECHO5**: cualquier dispositivo ESPHome que exponga el servicio
   `<slug>_play_video` (la firmware TECHO5) entra como kind `techo5` con
   sus acciones de play/stop/pausa y sus sensores si existen.
+- **Android TV**: una entidad Cast (la que reproduce URLs) emparejada con
+  la entidad de Android TV Remote del mismo aparato (la que lanza apps)
+  entra como kind `androidtv`. Las entidades de Android TV Remote / ADB solas
+  NO se descubren como `ha`: su play_media solo entiende apps y canales, así
+  que cualquier URL de vídeo les daba error.
 - **media_player genéricos**: cualquier `media_player` disponible que
   soporte play_media entra como kind `ha`: se le manda la URL con
   `media_player.play_media` (Plex clients, TVs, altavoces con pantalla…).
@@ -30,6 +35,8 @@ log = logging.getLogger("va.hadiscover")
 
 _INTERVAL = 120          # s entre barridos
 _DISMISS_KEY = "ha:dismissed"
+# plataformas HA de Android TV que NO reproducen URLs de vídeo
+REMOTE_PLATFORMS = {"androidtv_remote", "androidtv"}
 _TAKEN = object()        # marcador: un nombre ya asignado en este barrido
 
 
@@ -67,8 +74,8 @@ def _referenced(db: Session) -> tuple[set[str], set[str]]:
     for p in db.exec(select(Player)).all():
         names.add(p.name.strip().lower())
         cfg = json.loads(p.config_json or "{}")
-        for k in ("media_player_entity", "play_service", "stop_service",
-                  "volume_entity", "volume_state", "state_sensor",
+        for k in ("media_player_entity", "remote_entity", "play_service",
+                  "stop_service", "volume_entity", "volume_state", "state_sensor",
                   "title_sensor", "error_sensor"):
             if cfg.get(k):
                 ents.add(cfg[k])
@@ -151,12 +158,30 @@ def _media_players(states: list, show_slugs: tuple[str, ...] = (),
     propio custom component de VA también: son la foto en HA de un player
     que ya existe aquí — redescubrirlas sería un bucle (entidad → player →
     entidad…)."""
+    # Android TV Remote / ADB: no reproducen URLs (solo apps y canales), pero
+    # su entidad es la que lanzará las apps del aparato: se guardan para
+    # emparejarlas con la entidad Cast del mismo aparato y no se ofrecen solas
+    remotes_by_name: dict[str, str] = {}
+    remotes_by_dev: dict[str, str] = {}
+    for s in states:
+        eid = s.get("entity_id", "")
+        if (ent_platform or {}).get(eid) not in REMOTE_PLATFORMS:
+            continue
+        if not eid.startswith("media_player.") or s.get("state") == "unavailable":
+            continue
+        fname = ((s.get("attributes") or {}).get("friendly_name") or "").strip().casefold()
+        if fname:
+            remotes_by_name.setdefault(fname, eid)
+        if (ent_dev or {}).get(eid):
+            remotes_by_dev.setdefault(ent_dev[eid], eid)
     best: dict[str, tuple[int, dict]] = {}
     for s in states:
         eid = s.get("entity_id", "")
         if not eid.startswith("media_player.") or s.get("state") == "unavailable":
             continue
         if (ent_platform or {}).get(eid) == "video_assistant":
+            continue
+        if (ent_platform or {}).get(eid) in REMOTE_PLATFORMS:
             continue
         if any(eid.startswith(f"media_player.{slug}") for slug in show_slugs):
             continue
@@ -172,11 +197,23 @@ def _media_players(states: list, show_slugs: tuple[str, ...] = (),
         feats = a.get("supported_features") or 0
         if name not in best or feats > best[name][0]:
             best[name] = (feats, s)
-    return [{"name": name, "kind": "ha",
-             "config": {"media_player_entity": s["entity_id"],
-                        "volume_entity": s["entity_id"]},
-             "device": (ent_dev or {}).get(s["entity_id"], "")}
-            for name, (_, s) in best.items()]
+    out = []
+    for name, (_, s) in best.items():
+        eid = s["entity_id"]
+        dev = (ent_dev or {}).get(eid, "")
+        cand = {"name": name, "kind": "ha",
+                "config": {"media_player_entity": eid, "volume_entity": eid},
+                "device": dev}
+        # una entidad Cast con su Android TV Remote al lado = Android TV: por
+        # dispositivo del registro si coincide, si no por nombre amistoso
+        if (ent_platform or {}).get(eid) == "cast":
+            remote = (remotes_by_dev.get(dev) if dev else None) \
+                or remotes_by_name.get(name.strip().casefold())
+            if remote:
+                cand["kind"] = "androidtv"
+                cand["config"]["remote_entity"] = remote
+        out.append(cand)
+    return out
 
 
 async def discover(db: Session) -> int:
@@ -276,6 +313,16 @@ async def discover(db: Session) -> int:
             changed = True
             added += 1
             log.info("reproductor mejorado a Show TECHO5: %s", old.name)
+        if old.kind == "ha" and cand["kind"] == "androidtv":
+            # el aparato resultó ser un Android TV (su entidad de Android TV
+            # Remote apareció o se emparejó): subir el descubierto a androidtv
+            # in situ, conservando los overrides del usuario
+            cfg.update(cfg_c)
+            old.kind = "androidtv"
+            old.profile_json = json.dumps(PROFILES["androidtv"])
+            changed = True
+            added += 1
+            log.info("reproductor mejorado a Android TV: %s", old.name)
         ha_name = cfg.get("ha_name") or old.name   # legado: el nombre actual
         if cand["name"] != old.name and old.name == ha_name:
             log.info("renombrado desde HA: %s → %s", old.name, cand["name"])

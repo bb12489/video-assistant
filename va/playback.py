@@ -180,6 +180,8 @@ async def _resolve_plex(db: Session, request, target: dict,
         url = (f"{stream_base(player, request)}/transcode?src={quote(src, safe='')}"
                f"&item={d.get('ratingKey')}&audio={audio}&subs={subs}"
                f"&maxh={maxh}&s={uuid.uuid4().hex[:8]}")
+        if (fmt := players.stream_fmt(player)) != "ts":
+            url += f"&fmt={fmt}"       # el proxy emite TS salvo que se pida otro
         via = "proxy"
         # avisar si los subs pedidos aún no están extraídos: esta reproducción
         # irá sin ellos (se están extrayendo en background para la próxima)
@@ -279,7 +281,8 @@ async def _resolve_file(db: Session, request, target: dict, player: Player,
         if sub_id:
             url += f"&sub={sub_id}"
         if player.kind != "browser":
-            url += "&fmt=ts"         # el Show no digiere el fMP4 fragmentado
+            # el Show no digiere el fMP4 fragmentado; Cast sí (y no el TS)
+            url += f"&fmt={players.stream_fmt(player)}"
         r = {"url": url, "title": title, "via": "file", "duration": dur}
         if sub_id and not any(os.path.getsize(x) > 0 for x in glob.glob(
                 os.path.join(config.CACHE_DIR, f"{sub_id}.*"))):
@@ -312,7 +315,7 @@ async def _resolve_file(db: Session, request, target: dict, player: Player,
             # falla es el audio (el vídeo copiado ya es seguro para el aparato)
             mode = "aa" if (a_bad and not (v_bad or deep or c_bad or wide
                                            or force_norm)) else "va"
-        url += f"?stream={mode}&fmt=ts"
+        url += f"?stream={mode}&fmt={players.stream_fmt(player)}"
         return {"url": url, "title": title, "via": "file", "duration": dur}
     # para el navegador: si algún códec no lo digiere (DTS, MP2, HEVC…) o el
     # contenedor no está entre los demuxers nativos (AVI, FLV…), pedimos al
@@ -942,7 +945,7 @@ async def _started(db: Session, request, target: dict, player: Player,
         if "stream=" not in url:
             url += ("&" if "?" in url else "?") + "stream=aa"
         if "fmt=" not in url:
-            url += "&fmt=ts"
+            url += f"&fmt={players.stream_fmt(player)}"
         return dict(r, url=_with_start(url, start))
     r2 = await resolve(db, request, target, player, audio, subs, caps,
                        force_proxy=True)
@@ -978,7 +981,7 @@ async def _seek_one(db: Session, request, m: Player, position: int) -> bool:
         if "stream=" not in url:
             url += ("&" if "?" in url else "?") + "stream=aa"
         if "fmt=" not in url:
-            url += "&fmt=ts"
+            url += f"&fmt={players.stream_fmt(m)}"
         new_url = _with_start(url, position)
     else:
         # iba en directo: el aparato no sabe saltar en el fichero crudo, así

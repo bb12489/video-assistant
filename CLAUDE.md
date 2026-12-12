@@ -1,0 +1,180 @@
+# CLAUDE.md
+
+Guidance for any coding agent (or person) working in this repo. Keep it current:
+**update the Status section in every change that alters behavior, structure or
+the plan**, and say so in the commit message.
+
+## What this project is
+
+A fork of [adocampo/video-assistant](https://github.com/adocampo/video-assistant)
+(MIT, copyright Angel Docampo, keep his notice in LICENSE). Upstream describes
+itself as "what Music Assistant is to music, Video Assistant wants to be to
+video".
+
+This fork's goal: a **provider-based video aggregator for Home Assistant** (HA),
+in the style of Music Assistant:
+
+- **Sources** (what exists): Plex, local/NFS/CIFS files, Dispatcharr live TV and
+  VOD today; Jellyfin and cameras (go2rtc) later.
+- **Players** (where it plays): each kind declares a *profile* (codecs,
+  containers, max width) so the resolver can choose direct play or a transcode.
+  TECHO5 screens, generic HA `media_player`, the web player, and now Android TV.
+- **Handoff** (planned): for streaming apps that cannot be streamed (Netflix,
+  Disney Plus…), open the app on the player instead of touching the video.
+- **Catalog** (planned): Seerr (fallback TMDB) says which subscribed service has
+  a title, which picks the app and the search text.
+
+The fork stays independent of upstream; good ideas may go back as PRs later.
+Companion repo: `bb12489/video-assistant-integration` (the HA custom
+integration, forked from adocampo's), which has its own CLAUDE.md.
+
+## Architecture in one page
+
+```
+Catalog (Seerr, TMDB)  ──► Core resolver ◄── Source providers (plex, file, darr, darrvod)
+                              │
+                              ├──► Player kinds / profiles (techo5, ha, browser, androidtv, generic, group)
+                              └──► Handoff providers (planned, one per streaming app)
+```
+
+Resolver order (planned end state): local source → direct play or transcode;
+else catalog lookup → handoff ladder (title link, search link, app launch); else
+offer a Seerr request; else "unsupported" with a reason.
+
+### Code map (`va/`)
+
+| Path | What it does |
+|---|---|
+| `server.py` | FastAPI app, startup/shutdown, routers |
+| `providers/` | **Registries.** `base.py` (`SourceProvider`), `registry.py` (source and player-kind registries), `sources.py` (adapters for the 4 resolvers), `players.py` (the built-in player kinds and their profiles) |
+| `playback.py` | `resolve()` picks a source provider by `target["kind"]`; `_resolve_plex/_file/_darr/_darr_vod` still live here; play/stop/pause/seek; `_launch_on_ha` |
+| `players.py` | `PROFILES` (the live registry table), `can_direct_play`, `norm_container`, `stream_fmt`, `darr_norm_of` |
+| `hadiscover.py` | Finds players from HA every ~2 min (TECHO5, Android TV, generic `ha`) |
+| `autoheal.py`, `landmines.py` | If direct play fails on a device, retry through the proxy and remember the combination |
+| `plex.py`, `fslib.py`, `dispatcharr.py`, `darrvod.py`, `epg.py` | Source implementations |
+| `transcode/` | ffmpeg proxy (`/transcode`), NVENC if available else CPU |
+| `routers/` | HTTP API (`/api/*`, OpenAPI at `/docs`) |
+| `web/` | Vue SPA, built into `va/static` |
+
+Target kinds the resolver understands: `plex`, `file`, `darr` (live TV),
+`darrvod`. A source provider registers itself for one kind.
+
+### Things that are easy to get wrong
+
+- **Unknown container never goes direct.** A device must be able to demux the
+  container, not just decode the codecs (`direct_containers` in the profile).
+- **`players.PROFILES` is the live registry dict**, not a copy. Register new
+  player kinds with `providers.register_player_kind`; do not edit PROFILES in place.
+- **Normalized stream format is per profile** (`stream_fmt`, default `ts`;
+  `mp4` for Android TV/Cast). Never hard-code `fmt=ts` again; use
+  `players.stream_fmt(player)`.
+- **Android TV needs two HA entities.** The Cast entity plays URLs
+  (`media_player_entity`). The Android TV Remote entity (`remote_entity`) only
+  launches apps and deep links; its `play_media` rejects video URLs. The ADB
+  `androidtv` platform has no `play_media`. Verified in HA core source.
+- **Deleting a discovered player dismisses its entity** (`ha:dismissed` in KV)
+  so it does not come back. Rediscovery of a deleted player is blocked until
+  that key is cleared.
+- `autoheal.py` still names `plex`, `file`, `darrvod` directly; it is not yet
+  driven by the registry.
+- Code comments and some strings are in Spanish (upstream). Whether to
+  translate them is an open decision; do not mass-translate without asking.
+
+## Commands
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/python -m pytest                       # all tests (fast, no network)
+(cd web && npm install && npm run build)          # SPA -> va/static
+VA_DATA_DIR=$PWD/data SUBCACHE=$PWD/data/subcache \
+  .venv/bin/python -m uvicorn va.server:app --host 0.0.0.0 --port 8099
+```
+
+Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
+`VA_HA_TOKEN` (see README). Tests set their own temporary data dir
+(`tests/conftest.py`), so they never touch a real install.
+
+## How we work here
+
+1. **Characterization tests first.** The upstream code had no tests. Before
+   changing behavior, pin the current behavior with a test, then change it.
+2. **Refactors change no behavior.** A refactor commit must leave all existing
+   tests green without editing them. Say "no behavior change" only if that holds.
+3. **Golden profile snapshot.** `tests/golden/profiles.json` pins the player
+   profile table. If you change profiles on purpose, regenerate it and check
+   the diff shows only what you meant:
+   ```bash
+   VA_DATA_DIR=$(mktemp -d) .venv/bin/python -c "import json; from va import players; \
+   json.dump(players.PROFILES, open('tests/golden/profiles.json','w'), indent=2, sort_keys=True, ensure_ascii=False)"
+   ```
+4. **Branches, not main.** Work on a branch, push it to the fork, open a PR.
+   Do not push to `main` without being asked.
+5. **Be honest about what is unverified.** Nothing here has been run against
+   real Plex, Dispatcharr, Android TV or Apple TV hardware. Say so in commits
+   and in this file; do not claim "works" from unit tests alone.
+6. Keep upstream's license and copyright notice. To pull upstream changes:
+   `git remote add upstream https://github.com/adocampo/video-assistant`.
+
+## Status
+
+Last updated: 2026-12-12.
+
+### Branch stack (not merged yet; each builds on the one before)
+
+1. `main`: upstream at `eae66f8` (tag v1.0.0 plus a few commits).
+2. `refactor/provider-interfaces`: tests + provider/player-kind registries.
+3. `feature/androidtv-player`: Android TV kind (this branch).
+
+### Done
+
+- 65 tests: direct-play decision, profile table (golden), resolve routing,
+  provider registries, Android TV discovery and format.
+- Source provider registry; `resolve()` no longer hard-codes the four kinds.
+- Player kinds registered in `va/providers/players.py`; `PROFILES` is the registry.
+- **Android TV player kind** (`androidtv`): conservative Cast profile (H.264,
+  mp4/mov/m4v/webm direct, fMP4 normalized stream); discovery pairs a `cast`
+  entity with its `androidtv_remote`/`androidtv` entity (by registry device,
+  else by friendly name); an existing `ha` player upgrades in place, keeping
+  user overrides; remote-only entities are no longer offered as generic players
+  (they cannot play URLs).
+
+### Not verified / known gaps
+
+- **Android TV profile and fMP4-over-Cast are guesses from documentation.**
+  Needs a real device test; loosen the profile (HEVC, MKV, AC-3) only after.
+- Live TV and VOD relays (`_resolve_darr`, `_resolve_darr_vod`) ignore
+  `stream_fmt`; behavior on Cast is untested.
+- Android TV players cannot be created by hand through `POST /api/players`
+  (it only takes `play_service`); they come from discovery.
+- Pairing a Cast entity with its Remote entity is a heuristic (same registry
+  device, else same friendly name). `remote_entity` can be set in config by hand.
+- The resolver functions still live in `playback.py`; `autoheal.py` is not
+  registry-driven.
+- `remote_entity` is stored but nothing uses it yet (handoff will).
+
+### Next (in order)
+
+1. Catalog layer: Seerr client (watch providers per title and region, via
+   `/movie/{id}` and `/tv/{id}`; TMDB fallback needs JustWatch attribution) plus
+   a "services I subscribe to" setting.
+2. Handoff ladder: one provider per streaming app, strategies title link ->
+   search link -> app launch, in versioned data files; resolver reports the
+   level reached; "test this app" probe. Start with Android TV, search level.
+3. Camera source provider (go2rtc, WebRTC/HLS).
+4. Apple TV player and handoff providers (AirPlay and `pyatv`).
+5. Title-level links only where a reliable ID source exists.
+6. HA add-on packaging.
+
+### Open decisions
+
+- Final fork names (currently the same as upstream, under `bb12489`).
+- How much of the Vue web UI to keep.
+- Translate the Spanish comments or not.
+- Keep TECHO5 (Echo Show firmware) support or drop it.
+
+## Reference
+
+The architecture write-up (diagrams, catalog and handoff design, build order)
+is a Claude Doc: "Video Assistant fork architecture"
+(https://claude.ai/artifact/D2gKkrD9kMyvk6R1ekaA6r, private to the owner). This
+file carries the parts an agent needs; ask the owner for the doc if more is needed.
