@@ -1,6 +1,6 @@
 """Endpoints de fuentes de ficheros (local/NFS/CIFS) y Dispatcharr.
 
-Fuente = Source(kind=local|nfs|cifs|dispatcharr) con config_json:
+Fuente = Source(kind=local|nfs|cifs|dispatcharr|go2rtc) con config_json:
   local        {path}
   nfs          {server, export, options}
   cifs         {server, share, username, password, options}
@@ -39,7 +39,7 @@ def _json(s: Source) -> dict:
         sub = f"{cfg.get('server')}:{cfg.get('export')}"
     elif s.kind == "cifs":
         sub = f"\\\\{cfg.get('server')}\\{cfg.get('share')}"
-    elif s.kind == "dispatcharr":
+    elif s.kind in ("dispatcharr", "go2rtc"):
         sub = cfg.get("url", "")
     else:
         sub = ""
@@ -183,6 +183,28 @@ async def add_darr(payload: DarrIn, user: User = Depends(require_user),
         "password": payload.password, "token": tok}))
 
 
+class Go2rtcIn(BaseModel):
+    name: str
+    url: str
+    username: str = ""
+    password: str = ""
+
+
+@router.post("/sources/go2rtc")
+async def add_go2rtc(payload: Go2rtcIn, user: User = Depends(require_user),
+                     db: Session = Depends(get_session)):
+    from .. import go2rtc
+    cfg = {"url": payload.url.strip().rstrip("/"), "username": payload.username,
+           "password": payload.password}
+    if not cfg["url"].startswith(("http://", "https://")):
+        raise HTTPException(400, "la URL debe empezar por http:// o https://")
+    try:
+        await go2rtc.list_streams(cfg)       # ¿es go2rtc? ¿las credenciales valen?
+    except go2rtc.Go2RtcError as e:
+        raise HTTPException(400, str(e))
+    return _json(_add(db, "go2rtc", payload.name, cfg))
+
+
 def _status(s: Source) -> str:
     """Estado visible en la página de configuración de la fuente."""
     cfg = _cfg(s)
@@ -262,6 +284,19 @@ async def upd_source(source_id: int, payload: SourceUpdate,
                 new.get("password", ""))
         except httpx.HTTPError as e:
             raise HTTPException(400, f"no se pudo autenticar en Dispatcharr: {e}")
+
+    elif s.kind == "go2rtc":
+        from .. import go2rtc
+        if payload.url is not None:
+            new["url"] = payload.url.strip().rstrip("/")
+        if payload.username is not None:
+            new["username"] = payload.username.strip()
+        if payload.password:
+            new["password"] = payload.password
+        try:
+            await go2rtc.list_streams(new)
+        except go2rtc.Go2RtcError as e:
+            raise HTTPException(400, str(e))
 
     s.config_json = json.dumps(new)
     db.commit()

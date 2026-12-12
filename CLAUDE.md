@@ -60,15 +60,27 @@ offer a Seerr request; else "unsupported" with a reason.
 | `catalog/` | **Catalog layer.** `base.py`/`models.py` (provider interface, `Availability`, `Service`, `TitleHit`), `seerr_catalog.py`, `tmdb_catalog.py` (fallback), `service_map.py` (catalog service name -> stable handoff key), `__init__.py` (facade: `where_to_watch`, `search`, `services`, `status`) |
 | `hadiscover.py` | Finds players from HA every ~2 min (TECHO5, Android TV, generic `ha`) |
 | `autoheal.py`, `landmines.py` | If direct play fails on a device, retry through the proxy and remember the combination |
+| `go2rtc.py`, `cameras.py`, `camerasign.py`, `routers/cameras.py` | **Camera source.** go2rtc client; resolver + ffmpeg relay command; signed relay URLs; `/api/cameras`, snapshot, `/play/camera/...` |
+| `handoff/` | Handoff ladder (data in `strategies.json`), `routers/handoff.py` |
 | `plex.py`, `fslib.py`, `dispatcharr.py`, `darrvod.py`, `epg.py` | Source implementations |
 | `transcode/` | ffmpeg proxy (`/transcode`), NVENC if available else CPU |
 | `routers/` | HTTP API (`/api/*`, OpenAPI at `/docs`); `routers/catalog.py` serves `/api/catalog/{status,search,services,availability}` |
 | `web/` | Vue SPA, built into `va/static` |
 
 Target kinds the resolver understands: `plex`, `file`, `darr` (live TV),
-`darrvod`. A source provider registers itself for one kind.
+`darrvod`, `camera` (go2rtc). A source provider registers itself for one kind.
 
 ### Things that are easy to get wrong
+
+- **Camera relay URLs are signed and expire (12 h), because they have no login**
+  (the TV has none). Anyone holding a URL can watch until it expires. Do not
+  loosen `camerasign.verify`. The signing secret lives in the KV table
+  (`camera:secret`).
+- **go2rtc's MP4 endpoint only carries MP4-compatible audio.** A camera with
+  G.711 audio gives video only unless go2rtc converts it (`#audio=aac` on its
+  source). Not a VA bug; say so to users.
+- **Do not add `-fflags nobuffer -flags low_delay` to the camera ffmpeg
+  command**: in a local test a video-only feed came out empty with them.
 
 - **Unknown container never goes direct.** A device must be able to demux the
   container, not just decode the codecs (`direct_containers` in the profile).
@@ -135,7 +147,7 @@ Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
 
 ## Status
 
-Last updated: 2026-12-12 (all work merged to master).
+Last updated: 2026-12-12 (camera source added on `feature/camera-source`).
 
 ### Branches
 
@@ -147,7 +159,7 @@ work did not create; untouched. New work: branch off `master`.
 
 ### Done
 
-- 121 tests: direct-play decision, profile table (golden), resolve routing,
+- 140 tests: direct-play decision, profile table (golden), resolve routing,
   provider registries, Android TV discovery and format, catalog (fake HTTP).
 - Source provider registry; `resolve()` no longer hard-codes the four kinds.
 - Player kinds registered in `va/providers/players.py`; `PROFILES` is the registry.
@@ -191,7 +203,32 @@ work did not create; untouched. New work: branch off `master`.
   The server sets no frame-blocking headers (checked by grep). Never run in a
   real HA.
 
+- **Camera source** (`camera` target kind, go2rtc): `POST /api/sources/go2rtc`
+  (`name, url, username?, password?`; checks it really is go2rtc by listing its
+  streams), `PUT /api/sources/{id}` to edit, `GET /api/cameras` (every go2rtc
+  server and its streams, each with a ready-made `target`; one dead server does
+  not hide the others), `GET /api/cameras/{src}/snapshot?name=` (JPEG, needs
+  login). Playing: target `{"kind":"camera","src_id":N,"name":"<stream>"}`
+  through the normal `/api/play`; the player gets a signed relay URL
+  (`/play/camera/{src}/{name}?fmt=&exp=&sig=`) in its own `stream_fmt` (mp4 for
+  Android TV, ts for TECHO5). The relay runs ffmpeg over go2rtc's live MP4:
+  video copied, audio to AAC, `reencode: true` in the target for H.265 cameras
+  (libx264, CPU heavy). Camera servers are **not** listed in `/api/sources`, so
+  the existing screens do not try to browse them as libraries.
+  Checked locally: the exact ffmpeg command, run against a fake go2rtc serving
+  generated MP4 (H.264 with and without Opus audio): ts, mp4 and re-encode all
+  produced valid H.264 + AAC (video-only stays video-only).
+  One existing test changed on purpose: `test_builtin_sources_registered` now
+  expects `camera` too.
+
 ### Not verified / known gaps
+
+- **Cameras have never run against a real go2rtc or camera.** go2rtc's API was
+  read from its source, not called. Live fMP4/TS from the relay on a real Cast
+  device is untested. Latency is unmeasured. The Basic auth header for go2rtc is
+  visible in the process list on the VA host.
+- **No UI for cameras yet** (add server, camera grid with snapshots, play
+  button): API only. No Home Assistant camera entities, no PTZ, no recording.
 
 - **The HA panel has never run in a real Home Assistant.** Login inside the frame
   uses the server's cookie (SameSite=lax), which only works when HA and the
@@ -237,7 +274,8 @@ work did not create; untouched. New work: branch off `master`.
    first when no local source), more apps' search patterns.
 2. Players overview: remaining parts (handoff playback status; art for Plex items;
    check the panel in a real HA).
-3. Camera source provider (go2rtc, WebRTC/HLS).
+3. Cameras follow-ups: UI (add server, grid with snapshots, play), HA integration
+   support, WebRTC/HLS for the built-in player.
 4. Apple TV player and handoff providers (AirPlay and `pyatv`).
 5. Built-in Home Assistant player (see Requirements below).
 6. Title-level links only where a reliable ID source exists.

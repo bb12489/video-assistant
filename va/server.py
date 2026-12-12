@@ -20,6 +20,7 @@ from . import settings as settings_mod
 from .db import engine, init_db
 from .routers import auth as auth_router
 from .routers import catalog as catalog_router
+from .routers import cameras as cameras_router
 from .routers import handoff as handoff_router
 from .routers import plex as plex_router
 from .routers import playback as playback_router
@@ -98,6 +99,7 @@ def create_app() -> FastAPI:
     app.include_router(settings_router.router)
     app.include_router(catalog_router.router)
     app.include_router(handoff_router.router)
+    app.include_router(cameras_router.router)
     app.include_router(system_router.router)
     app.include_router(transcode_router.router)
 
