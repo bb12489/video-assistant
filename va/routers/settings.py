@@ -35,6 +35,8 @@ class SettingsIn(BaseModel):
     omdbApiKey: str | None = None
     haUrl: str | None = None
     haToken: str | None = None
+    watchRegion: str | None = None
+    subscriptions: list[int | str] | None = None
     partRegex: str | None = None
     cutRegex: str | None = None
     junkRegex: str | None = None
