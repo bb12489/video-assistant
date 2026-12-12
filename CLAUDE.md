@@ -42,7 +42,7 @@ integration, which are later items; do not start a visual redesign yet.
 Catalog (Seerr, TMDB)  ──► Core resolver ◄── Source providers (plex, file, darr, darrvod)
                               │
                               ├──► Player kinds / profiles (techo5, ha, browser, androidtv, generic, group)
-                              └──► Handoff providers (planned, one per streaming app)
+                              └──► Handoff (built: data-driven per app, Android TV only)
 ```
 
 Resolver order (planned end state): local source → direct play or transcode;
@@ -193,7 +193,7 @@ Last updated: 2026-12-12 (handoff ladder added).
   `KNOWN_IDS` is empty. Fill it from a real `/api/catalog/services` answer.
 - No UI yet for picking subscriptions or region; use `PUT /api/settings`
   (`subscriptions: [ids]`, `watchRegion`) after reading `/api/catalog/services`.
-- The resolver does not use the catalog yet (needs the handoff ladder).
+- The resolver does not call the catalog or handoff itself yet; only `/api/handoff/open` does.
 
 - **Android TV profile and fMP4-over-Cast are guesses from documentation.**
   Needs a real device test; loosen the profile (HEVC, MKV, AC-3) only after.
@@ -205,7 +205,7 @@ Last updated: 2026-12-12 (handoff ladder added).
   device, else same friendly name). `remote_entity` can be set in config by hand.
 - The resolver functions still live in `playback.py`; `autoheal.py` is not
   registry-driven.
-- `remote_entity` is stored but nothing uses it yet (handoff will).
+- `remote_entity` is used only by handoff (`va/handoff/transport.py`).
 
 ### Next (in order)
 
