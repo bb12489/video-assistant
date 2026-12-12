@@ -21,7 +21,23 @@
     "idle": "Idle",
     "nothing": "Nothing playing"
   },
+  "cameras": {
+    "hint": "Live snapshots from your go2rtc servers. Click a camera to watch it on the selected player.",
+    "addServer": "Add go2rtc server",
+    "empty": "No camera server yet. Add a go2rtc server to see its cameras here.",
+    "noStreams": "Connected, but go2rtc has no streams yet.",
+    "name": "Name",
+    "url": "go2rtc address",
+    "urlHint": "For example http://192.168.1.20:1984",
+    "username": "Username (if go2rtc asks for one)",
+    "password": "Password",
+    "cancel": "Cancel",
+    "add": "Add",
+    "remove": "Remove",
+    "confirmRemove": "Remove the go2rtc server \"{name}\"?"
+  },
   "nav": {
+    "cameras": "Cameras",
     "players": "Players",
     "menu": "Menu",
     "more": "More",
