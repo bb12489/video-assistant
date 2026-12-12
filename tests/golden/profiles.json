@@ -1,0 +1,118 @@
+{
+  "browser": {
+    "darr_norm": {
+      "ab": "160k",
+      "ac": 0,
+      "vh": 0
+    },
+    "direct_audio": [
+      "aac",
+      "mp3",
+      "opus",
+      "vorbis",
+      "flac",
+      "alac",
+      "ac3",
+      "eac3"
+    ],
+    "direct_containers": [
+      "mp4",
+      "mov",
+      "m4v",
+      "mkv",
+      "webm"
+    ],
+    "direct_video": [
+      "h264",
+      "vp9",
+      "av1"
+    ],
+    "label": "Web",
+    "max_width": 3840,
+    "maxh": 1080
+  },
+  "generic": {
+    "darr_norm": {
+      "ab": "160k",
+      "ac": 2,
+      "vb": "2200k",
+      "vh": 540,
+      "vmr": "2600k"
+    },
+    "direct_audio": [],
+    "direct_containers": [],
+    "direct_video": [],
+    "label": "Genérico",
+    "max_width": 0,
+    "maxh": 720
+  },
+  "group": {
+    "darr_norm": {
+      "ab": "160k",
+      "ac": 2,
+      "vh": 540
+    },
+    "direct_audio": [],
+    "direct_containers": [],
+    "direct_video": [],
+    "label": "Grupo",
+    "max_width": 0,
+    "maxh": 720
+  },
+  "ha": {
+    "darr_norm": {
+      "ab": "160k",
+      "ac": 2,
+      "vb": "2200k",
+      "vh": 540,
+      "vmr": "2600k"
+    },
+    "direct_audio": [
+      "aac",
+      "mp3"
+    ],
+    "direct_containers": [
+      "mp4",
+      "mov",
+      "m4v",
+      "mkv"
+    ],
+    "direct_video": [
+      "h264"
+    ],
+    "label": "Home Assistant",
+    "max_width": 1920,
+    "maxh": 720
+  },
+  "techo5": {
+    "darr_norm": {
+      "ab": "160k",
+      "ac": 2,
+      "vb": "2200k",
+      "vh": 540,
+      "vmr": "2600k"
+    },
+    "direct_audio": [
+      "aac",
+      "mp3",
+      "ac3",
+      "eac3"
+    ],
+    "direct_containers": [
+      "mp4",
+      "mov",
+      "m4v",
+      "mkv",
+      "ts"
+    ],
+    "direct_video": [
+      "h264",
+      "msmpeg4v3",
+      "mpeg4",
+      "mpeg2video"
+    ],
+    "label": "TECHO5 Show",
+    "max_width": 1920,
+    "maxh": 720
+  }
+}

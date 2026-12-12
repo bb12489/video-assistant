@@ -21,6 +21,7 @@ from sqlmodel import Session, select
 
 from . import config, darrvod, dispatcharr, ha, landmines, players, plex, remuxcache, settings, watch
 from .db import Library, PlaybackSession, Player, Source, utcnow
+from .providers import source_for
 
 # códecs que el navegador digiere nativamente (Chrome/Chromium de escritorio)
 BROWSER_SAFE_VIDEO = {"h264", "vp8", "vp9", "av1"}
@@ -483,17 +484,10 @@ async def resolve(db: Session, request, target: dict, player: Player,
     usa autoheal tras un fallo en directo: saltarse el directo y resolver ya
     normalizado (proxy en Plex, stream=va en ficheros, horno en VOD)."""
     kind = target.get("kind")
-    if kind == "plex":
-        return await _resolve_plex(db, request, target, player, audio, subs,
-                                   caps, force_proxy)
-    if kind == "file":
-        return await _resolve_file(db, request, target, player, audio, subs,
-                                   caps, force_norm=force_proxy)
-    if kind == "darr":
-        return await _resolve_darr(db, request, target, player)
-    if kind == "darrvod":
-        return await _resolve_darr_vod(db, request, target, player, audio,
-                                       subs, force_norm=force_proxy)
+    provider = source_for(kind)
+    if provider is not None:
+        return await provider.resolve(db, request, target, player, audio, subs,
+                                      caps, force_proxy)
     raise HTTPException(400, f"target desconocido: {kind}")
 
 
