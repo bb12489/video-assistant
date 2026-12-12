@@ -55,5 +55,15 @@ class VodSource(SourceProvider):
                                                 force_norm=force_proxy)
 
 
-for _cls in (PlexSource, FileSource, LiveTVSource, VodSource):
+class CameraSource(SourceProvider):
+    """Cameras served by go2rtc. Live only: no audio/subtitle options."""
+    kind = "camera"
+
+    async def resolve(self, db, request, target, player, audio="", subs="",
+                      caps=None, force_proxy=False):
+        from .. import cameras
+        return await cameras.resolve_camera(db, request, target, player)
+
+
+for _cls in (PlexSource, FileSource, LiveTVSource, VodSource, CameraSource):
     register_source(_cls())

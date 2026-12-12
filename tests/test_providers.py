@@ -10,7 +10,7 @@ from va.providers import (SourceProvider, register_player_kind, register_source,
 
 
 def test_builtin_sources_registered():
-    assert set(source_kinds()) == {"plex", "file", "darr", "darrvod"}
+    assert set(source_kinds()) == {"plex", "file", "darr", "darrvod", "camera"}
     for kind in source_kinds():
         assert source_for(kind).kind == kind
 
