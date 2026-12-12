@@ -22,19 +22,23 @@
     "nothing": "Nothing playing"
   },
   "cameras": {
-    "hint": "Live snapshots from your go2rtc servers. Click a camera to watch it on the selected player.",
-    "addServer": "Add go2rtc server",
+    "hint": "Live snapshots from your go2rtc and UniFi Protect servers. Click a camera to watch it on the selected player.",
+    "addServer": "Add camera server",
     "empty": "No camera server yet. Add a go2rtc server to see its cameras here.",
     "noStreams": "Connected, but go2rtc has no streams yet.",
     "name": "Name",
-    "url": "go2rtc address",
+    "url": "Server address",
     "urlHint": "For example http://192.168.1.20:1984",
     "username": "Username (if go2rtc asks for one)",
     "password": "Password",
     "cancel": "Cancel",
     "add": "Add",
     "remove": "Remove",
-    "confirmRemove": "Remove the go2rtc server \"{name}\"?"
+    "confirmRemove": "Remove the go2rtc server \"{name}\"?",
+    "urlHintProtect": "Your console, for example https://192.168.1.1",
+    "apiKey": "API key",
+    "apiKeyHint": "Create it in the console: Settings, Control Plane, Integrations.",
+    "verifyTls": "Verify the console's certificate (leave off for a self-signed one)"
   },
   "nav": {
     "cameras": "Cameras",

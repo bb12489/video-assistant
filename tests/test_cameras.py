@@ -161,7 +161,7 @@ def test_relay_with_good_signature_runs_ffmpeg_command(client, src, monkeypatch)
     from va.routers import playback as pb
     seen = {}
 
-    def fake(cmd, mime, headers=None):
+    def fake(cmd, mime, headers=None, live=False):
         seen.update(cmd=cmd, mime=mime)
         from fastapi.responses import Response
         return Response(b"x", media_type=mime)

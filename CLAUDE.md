@@ -147,7 +147,7 @@ Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
 
 ## Status
 
-Last updated: 2026-12-12 (camera UI added on `feature/camera-ui`, stacked on `feature/camera-source`).
+Last updated: 2026-12-12 (UniFi Protect provider on `feature/protect-provider`).
 
 ### Branches
 
@@ -159,7 +159,7 @@ work did not create; untouched. New work: branch off `master`.
 
 ### Done
 
-- 140 tests: direct-play decision, profile table (golden), resolve routing,
+- 157 tests: direct-play decision, profile table (golden), resolve routing,
   provider registries, Android TV discovery and format, catalog (fake HTTP).
 - Source provider registry; `resolve()` no longer hard-codes the four kinds.
 - Player kinds registered in `va/providers/players.py`; `PROFILES` is the registry.
@@ -203,6 +203,19 @@ work did not create; untouched. New work: branch off `master`.
   The server sets no frame-blocking headers (checked by grep). Never run in a
   real HA.
 
+- **UniFi Protect provider** (`va/protect.py`, source kind `unifi_protect`):
+  `POST /api/sources/unifi-protect` (`name, url, api_key, verify_tls`; checks the
+  key by listing cameras), `PUT /api/sources/{id}` (url, and a new key sent in the
+  `password` field). Its cameras appear in `GET /api/cameras` (`type`, and per
+  camera `name` = Protect camera id, `label` = display name), snapshots go
+  through `GET /api/cameras/{src}/snapshot?name=<id>`, and playing uses the same
+  `camera` target (`name` = id, optional `label`). The relay asks Protect for the
+  RTSPS address **at connect time** (creating the streams if the console has
+  none), strips the `?enableSrtp` ending, and runs ffmpeg over TCP RTSP. API key
+  is stored in clear in the source config (like the other credentials) and is
+  hidden from `GET /api/sources/{id}`. Verified from the uiprotect source
+  (v25.8.1): header `X-API-KEY`, base `/proxy/protect/integration`, the endpoints
+  above. Cameras page: add dialog has a go2rtc / UniFi Protect switch.
 - **Cameras page** (`web/src/views/CamerasView.vue`, route `/cameras`, sidebar
   item after Players): grid of snapshots (refreshed every 10 s while the tab is
   visible; a failed snapshot shows a placeholder), click a camera to play it on
@@ -222,7 +235,7 @@ work did not create; untouched. New work: branch off `master`.
   video copied, audio to AAC, `reencode: true` in the target for H.265 cameras
   (libx264, CPU heavy). Camera servers are **not** listed in `/api/sources`, so
   the existing screens do not try to browse them as libraries.
-  Checked locally: the exact ffmpeg command, run against a fake go2rtc serving
+  Also checked locally (before the real go2rtc test): the exact ffmpeg command, run against a fake go2rtc serving
   generated MP4 (H.264 with and without Opus audio): ts, mp4 and re-encode all
   produced valid H.264 + AAC (video-only stays video-only).
   One existing test changed on purpose: `test_builtin_sources_registered` now
@@ -230,10 +243,31 @@ work did not create; untouched. New work: branch off `master`.
 
 ### Not verified / known gaps
 
-- **Cameras have never run against a real go2rtc or camera.** go2rtc's API was
-  read from its source, not called. Live fMP4/TS from the relay on a real Cast
-  device is untested. Latency is unmeasured. The Basic auth header for go2rtc is
-  visible in the process list on the VA host.
+- **UniFi Protect has never run against a real console.** Tests use fake HTTP.
+  TLS to the console (self-signed) through ffmpeg's `rtsps` is untested; the
+  RTSP relay command was not exercised against a server either (the attempt to
+  run a locally built go2rtc as a test server was blocked, so the go2rtc client
+  is also still checked against fakes only). The API key grants the full
+  Protect API, not just viewing; Protect keys cannot be limited to read-only
+  (as far as the docs read). The console may name an interface the VA host
+  cannot reach in the RTSPS address (uiprotect has `override_connection_host`
+  for this); not handled.
+
+- **Cameras vs a real go2rtc (checked 2026-12-12):** go2rtc 1.10.0+dev
+  (revision 41e43dc) built from source and run on localhost with Basic auth and
+  `local_auth: true`, with a virtual test camera and a file-backed stream. Real
+  results: `GET /api/streams` shape matches the client; wrong or missing
+  credentials give 401 (client reports it); `frame.jpeg` returns a JPEG; our
+  ffmpeg relay command over `stream.mp4` produced valid H.264 (+AAC when the
+  stream has audio) as both mpegts and fragmented MP4, and the same worked
+  through a running VA server with a signed URL (a tampered signature got 403).
+  **Still untested:** a real camera, a real Cast/Android TV playing the relay,
+  and end-to-end latency on a TV. Note go2rtc skips auth for localhost unless
+  `local_auth: true`. The Basic auth header is visible in the VA host's process
+  list.
+- **Relay latency fix:** the shared `_stream_ffmpeg` waited to fill 64 KB before
+  sending, which delayed low-bitrate cameras by seconds; camera relays now pass
+  `live=True` (uses `read1`). Other relays are unchanged.
 - No Home Assistant camera entities, no PTZ, no recording, no motion events.
 
 - **The HA panel has never run in a real Home Assistant.** Login inside the frame
@@ -280,12 +314,33 @@ work did not create; untouched. New work: branch off `master`.
    first when no local source), more apps' search patterns.
 2. Players overview: remaining parts (handoff playback status; art for Plex items;
    check the panel in a real HA).
-3. UniFi Protect provider (see notes below), then camera follow-ups: HA
-   integration support, WebRTC/HLS for the built-in player.
+3. Camera follow-ups: Protect motion events (`/v1/subscribe/events` WebSocket),
+   HA integration support, WebRTC/HLS for the built-in player.
 4. Apple TV player and handoff providers (AirPlay and `pyatv`).
 5. Built-in Home Assistant player (see Requirements below).
 6. Title-level links only where a reliable ID source exists.
 7. HA add-on packaging.
+
+### Leads to explore (from the owner)
+
+- **The owner's existing Hermes agent setup.** Before this project, the owner and
+  his Hermes agent built a Home Assistant voice flow that plays videos from his
+  **Plex or Jellyfin** server on his **Android TV**, and also **YouTube**. He
+  reports it works pretty reliably. **Explore how that is set up** (ask the owner
+  where it lives: HA config, scripts, an add-on or the agent's own repo) and see
+  what code or approach can be reused here, especially for: playing Plex/Jellyfin
+  items on Android TV (compare with our Cast + fMP4 guess, which is untested),
+  YouTube playback or launch (our handoff has only a search-URL guess), and the
+  voice path (compare with the integration's Assist tools). Where it differs from
+  what this repo assumes about Android TV, prefer what is known to work, and say
+  so in Status. Jellyfin is also on the planned-sources list. Not started; the
+  agent has not seen that setup.
+  - The owner also recalls that the YouTube part uses **Home Assistant's own
+    YouTube integration**, which needs a **Google Cloud project with API access**
+    set up by the user (more involved, but documented by Home Assistant). This is
+    the owner's memory, not checked: verify what that integration actually
+    provides (browsing/search versus playback) in HA's docs and source before
+    relying on it, and prefer it over our guessed YouTube search URL if it works.
 
 ### Requirements from the owner (not yet designed in detail)
 
@@ -317,7 +372,7 @@ work did not create; untouched. New work: branch off `master`.
   Do not design for it yet. The players overview inside Home Assistant is still
   wanted; a standalone companion app is not.
 
-### UniFi Protect provider: findings (documentation only, nothing run)
+### UniFi Protect provider: research notes (the provider is built; see Done)
 
 Works today without a provider: enable RTSP on the camera in Protect and add it
 to go2rtc with an `rtspx://` URL (go2rtc's README says to use `rtspx://` for

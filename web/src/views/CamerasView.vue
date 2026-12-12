@@ -37,24 +37,32 @@ async function play(c, p) {
   const dest = p || target.value
   if (!dest) return toast(t('play.noPlayers'))
   try {
-    await playOn(dest.id, c.target, '', '', { title: c.name, subtitle: c.server })
+    await playOn(dest.id, c.target, '', '', { title: c.label || c.name, subtitle: c.server })
   } catch (e) { toast(String(e.message || e)) }
 }
 
 // --- alta / baja de servidores ---
 const dlg = ref(false)
-const form = ref({ name: '', url: 'http://', username: '', password: '' })
+const blank = () => ({ type: 'go2rtc', name: '', url: 'http://', username: '', password: '', apiKey: '', verifyTls: false })
+const form = ref(blank())
 const saving = ref(false)
 const err = ref('')
 function openAdd() {
-  form.value = { name: '', url: 'http://', username: '', password: '' }
+  form.value = blank()
   err.value = ''
   dlg.value = true
 }
 async function save() {
   saving.value = true; err.value = ''
   try {
-    await api.post('/api/sources/go2rtc', { ...form.value, name: form.value.name.trim() })
+    const f = form.value
+    if (f.type === 'unifi_protect') {
+      await api.post('/api/sources/unifi-protect', {
+        name: f.name.trim(), url: f.url, api_key: f.apiKey, verify_tls: f.verifyTls })
+    } else {
+      await api.post('/api/sources/go2rtc', {
+        name: f.name.trim(), url: f.url, username: f.username, password: f.password })
+    }
     dlg.value = false
     await load()
   } catch (e) { err.value = String(e.message || e) } finally { saving.value = false }
@@ -101,14 +109,14 @@ onBeforeUnmount(() => clearInterval(timer))
     <div class="cm-grid">
       <div v-for="c in cams" :key="key(c)" class="cm-card">
         <div class="cm-shot" @click="play(c)">
-          <img v-if="!bad[key(c)]" :src="snap(c)" :alt="c.name" loading="lazy"
+          <img v-if="!bad[key(c)]" :src="snap(c)" :alt="c.label || c.name" loading="lazy"
                @error="bad[key(c)] = true">
           <v-icon v-else size="34">mdi-video-off-outline</v-icon>
           <div class="cm-play"><v-icon size="30">mdi-play-circle-outline</v-icon></div>
         </div>
         <div class="cm-foot">
           <div class="cm-meta">
-            <span class="cm-name text-truncate">{{ c.name }}</span>
+            <span class="cm-name text-truncate">{{ c.label || c.name }}</span>
             <span class="cm-sub text-truncate">{{ c.server }}</span>
           </div>
           <v-menu location="top end" :offset="6">
@@ -140,19 +148,34 @@ onBeforeUnmount(() => clearInterval(timer))
     <v-dialog v-model="dlg" max-width="440">
       <v-card class="pa-4">
         <div class="text-h6 pb-3">{{ t('cameras.addServer') }}</div>
+        <v-btn-toggle v-model="form.type" mandatory density="compact" variant="outlined"
+                      divided class="mb-3">
+          <v-btn value="go2rtc" size="small">go2rtc</v-btn>
+          <v-btn value="unifi_protect" size="small">UniFi Protect</v-btn>
+        </v-btn-toggle>
         <v-text-field v-model="form.name" :label="t('cameras.name')" density="compact"
                       variant="outlined" autofocus />
         <v-text-field v-model="form.url" :label="t('cameras.url')" density="compact"
-                      variant="outlined" :hint="t('cameras.urlHint')" persistent-hint />
-        <v-text-field v-model="form.username" :label="t('cameras.username')" density="compact"
-                      variant="outlined" class="mt-3" />
-        <v-text-field v-model="form.password" :label="t('cameras.password')" type="password"
-                      density="compact" variant="outlined" />
+                      variant="outlined" persistent-hint
+                      :hint="form.type === 'go2rtc' ? t('cameras.urlHint') : t('cameras.urlHintProtect')" />
+        <template v-if="form.type === 'go2rtc'">
+          <v-text-field v-model="form.username" :label="t('cameras.username')" density="compact"
+                        variant="outlined" class="mt-3" />
+          <v-text-field v-model="form.password" :label="t('cameras.password')" type="password"
+                        density="compact" variant="outlined" />
+        </template>
+        <template v-else>
+          <v-text-field v-model="form.apiKey" :label="t('cameras.apiKey')" type="password"
+                        density="compact" variant="outlined" class="mt-3"
+                        :hint="t('cameras.apiKeyHint')" persistent-hint />
+          <v-checkbox v-model="form.verifyTls" :label="t('cameras.verifyTls')" density="compact"
+                      hide-details />
+        </template>
         <div v-if="err" class="cm-formerr">{{ err }}</div>
         <div class="d-flex justify-end pt-2" style="gap: 8px">
           <v-btn variant="text" @click="dlg = false">{{ t('cameras.cancel') }}</v-btn>
           <v-btn color="primary" variant="flat" :loading="saving"
-                 :disabled="!form.name.trim() || !form.url.trim()" @click="save">
+                 :disabled="!form.name.trim() || !form.url.trim() || (form.type === 'unifi_protect' && !form.apiKey.trim())" @click="save">
             {{ t('cameras.add') }}
           </v-btn>
         </div>
