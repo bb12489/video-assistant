@@ -21,6 +21,7 @@ import GuideView from './views/GuideView.vue'
 import SearchView from './views/SearchView.vue'
 import AiringDetailView from './views/AiringDetailView.vue'
 import PlayersView from './views/PlayersView.vue'
+import NowPlayingView from './views/NowPlayingView.vue'
 import LibrariesView from './views/LibrariesView.vue'
 import ProfileView from './views/ProfileView.vue'
 import SettingsInterfaceView from './views/SettingsInterfaceView.vue'
@@ -43,6 +44,8 @@ const routes = [
     children: [
       { path: '', component: DiscoverView,
         meta: { icon: 'mdi-compass-outline', lucide: 'compass', titleKey: 'nav.discover' } },
+      { path: 'players', component: NowPlayingView,
+        meta: { icon: 'mdi-television-play', lucide: 'tv-minimal', titleKey: 'nav.players' } },
       { path: 'search', component: SearchView,
         meta: { icon: 'mdi-magnify', lucide: 'search', titleKey: 'nav.search' } },
       { path: 'browse', component: BrowseView,

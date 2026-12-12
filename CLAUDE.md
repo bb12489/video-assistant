@@ -133,7 +133,7 @@ Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
 
 ## Status
 
-Last updated: 2026-12-12 (handoff ladder added).
+Last updated: 2026-12-12 (players overview page and HA panel added).
 
 ### Branch stack (not merged yet; each builds on the one before)
 
@@ -142,6 +142,8 @@ Last updated: 2026-12-12 (handoff ladder added).
 3. `feature/androidtv-player`: Android TV kind.
 4. `feature/catalog-layer`: Seerr/TMDB catalog, region + subscriptions settings.
 5. `feature/handoff-ladder`: handoff package and API (Android TV, search level).
+6. `feature/ha-panel-players`: new Players page in the web UI (this repo). The sidebar
+   panel itself is in the integration repo, branch `feature/ha-panel` (v0.7.0).
 
 ### Done
 
@@ -177,7 +179,28 @@ Last updated: 2026-12-12 (handoff ladder added).
   Verified by reading code: androidtvremote2 0.3.3 turns a bare package name
   into `market://launch?id=<pkg>` and sends anything with a URL scheme as is.
 
+- **Players overview page** (`web/src/views/NowPlayingView.vue`, route `/players`,
+  first item after Discover in the sidebar): one card per player with state,
+  title, show/episode, progress, pause/play and stop. It only reads `players`
+  and `nowPlaying` from `lib/players.js` (the existing 5 s polling), so there is
+  no new API. Rendered once with a mocked API in headless Chromium (screenshot
+  looked right); not tried against real players. English and Spanish strings.
+- **Home Assistant sidebar panel** (integration repo, v0.7.0): a custom panel
+  showing this web UI in a frame, opening on `/players`, like Music Assistant's
+  panel. That includes all settings screens (sources, players, users, system).
+  The server sets no frame-blocking headers (checked by grep). Never run in a
+  real HA.
+
 ### Not verified / known gaps
+
+- **The HA panel has never run in a real Home Assistant.** Login inside the frame
+  uses the server's cookie (SameSite=lax), which only works when HA and the
+  server share a site (same host name). Different domains need the cookie
+  changed (SameSite=None; Secure); not done. HA on https cannot frame an http
+  server; the panel says so and offers a link.
+- Players page: card art needs the player's `thumb` to be an absolute or
+  root-relative URL (`/...`); plain Plex thumb paths are not resolved yet and
+  fall back to the icon. Show titles are repeated for series (title and show).
 
 - **Handoff has never run on a device.** Package names and the Netflix/YouTube
   search URLs are from general knowledge and are all `verified: false`. The
@@ -212,7 +235,8 @@ Last updated: 2026-12-12 (handoff ladder added).
 1. Handoff follow-ups: "test this app" probe, confirm patterns on a real Android
    TV and fill `verified`/`last_confirmed`, call it from the resolver (catalog
    first when no local source), more apps' search patterns.
-2. Players overview inside Home Assistant (see Requirements below).
+2. Players overview: remaining parts (handoff playback status; art for Plex items;
+   check the panel in a real HA).
 3. Camera source provider (go2rtc, WebRTC/HLS).
 4. Apple TV player and handoff providers (AirPlay and `pyatv`).
 5. Built-in Home Assistant player (see Requirements below).
@@ -221,7 +245,8 @@ Last updated: 2026-12-12 (handoff ladder added).
 
 ### Requirements from the owner (not yet designed in detail)
 
-- **Players overview with live play status, like Music Assistant.** Opening
+- **Players overview with live play status, like Music Assistant.** (First version
+  built; see Done.) Opening
   Video Assistant (its UI inside Home Assistant, the web UI, or a companion
   app) shows every player and what each is playing right now: title, state,
   progress, and controls. This is the owner's clarification of an earlier

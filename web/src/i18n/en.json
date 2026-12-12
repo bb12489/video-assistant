@@ -15,7 +15,14 @@
     "dark": "Dark",
     "light": "Light"
   },
+  "nowPlaying": {
+    "playing": "Playing",
+    "paused": "Paused",
+    "idle": "Idle",
+    "nothing": "Nothing playing"
+  },
   "nav": {
+    "players": "Players",
     "menu": "Menu",
     "more": "More",
     "explore": "Explore",
