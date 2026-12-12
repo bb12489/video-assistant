@@ -310,6 +310,21 @@ work did not create; untouched. New work: branch off `master`.
 6. Title-level links only where a reliable ID source exists.
 7. HA add-on packaging.
 
+### Leads to explore (from the owner)
+
+- **The owner's existing Hermes agent setup.** Before this project, the owner and
+  his Hermes agent built a Home Assistant voice flow that plays videos from his
+  **Plex or Jellyfin** server on his **Android TV**, and also **YouTube**. He
+  reports it works pretty reliably. **Explore how that is set up** (ask the owner
+  where it lives: HA config, scripts, an add-on or the agent's own repo) and see
+  what code or approach can be reused here, especially for: playing Plex/Jellyfin
+  items on Android TV (compare with our Cast + fMP4 guess, which is untested),
+  YouTube playback or launch (our handoff has only a search-URL guess), and the
+  voice path (compare with the integration's Assist tools). Where it differs from
+  what this repo assumes about Android TV, prefer what is known to work, and say
+  so in Status. Jellyfin is also on the planned-sources list. Not started; the
+  agent has not seen that setup.
+
 ### Requirements from the owner (not yet designed in detail)
 
 - **Players overview with live play status, like Music Assistant.** (First version
