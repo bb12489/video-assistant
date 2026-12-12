@@ -123,8 +123,10 @@ Environment: `VA_DATA_DIR`, `SUBCACHE`, `VA_PUBLIC_URL`, `VA_HA_URL`,
    VA_DATA_DIR=$(mktemp -d) .venv/bin/python -c "import json; from va import players; \
    json.dump(players.PROFILES, open('tests/golden/profiles.json','w'), indent=2, sort_keys=True, ensure_ascii=False)"
    ```
-4. **Branches, not main.** Work on a branch, push it to the fork, open a PR.
-   Do not push to `main` without being asked.
+4. **Branches, not the default branch.** Work on a branch, push it to the fork, open a PR.
+   Do not push to `master` (this repo's default; the integration repo uses `main`)
+   without being asked. PRs: `gh pr create` is blocked here (GraphQL); use
+   `gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=...`.
 5. **Be honest about what is unverified.** Nothing here has been run against
    real Plex, Dispatcharr, Android TV or Apple TV hardware. Say so in commits
    and in this file; do not claim "works" from unit tests alone.
@@ -137,7 +139,11 @@ Last updated: 2026-12-12 (players overview page and HA panel added).
 
 ### Branch stack (not merged yet; each builds on the one before)
 
-1. `main`: upstream at `eae66f8` (tag v1.0.0 plus a few commits).
+Open as stacked PRs in the fork: #1 refactor, #2 Android TV, #3 catalog, #4 handoff,
+#5 players page (each targets the branch below; #1 targets `master`). The fork also
+has a `rebranding` branch that this work did not create; untouched.
+
+1. `master`: upstream at `eae66f8` (tag v1.0.0 plus a few commits).
 2. `refactor/provider-interfaces`: tests + provider/player-kind registries.
 3. `feature/androidtv-player`: Android TV kind.
 4. `feature/catalog-layer`: Seerr/TMDB catalog, region + subscriptions settings.
