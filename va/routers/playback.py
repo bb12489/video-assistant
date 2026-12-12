@@ -450,14 +450,18 @@ def _norm_cmd_file(p: Path, mode: str, start: float = 0.0,
     return cmd + ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
 
 
-def _stream_ffmpeg(cmd: list[str], mime: str, headers: dict | None = None):
-    """Ejecuta ffmpeg y saca su stdout por el response (cmd debe acabar en pipe:1)."""
+def _stream_ffmpeg(cmd: list[str], mime: str, headers: dict | None = None,
+                   live: bool = False):
+    """Ejecuta ffmpeg y saca su stdout por el response (cmd debe acabar en pipe:1).
+    live=True envía lo que haya en cuanto llegue (read1): con read() se espera a
+    llenar 64 KB, que en una cámara de poco bitrate son segundos de retraso."""
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     def gen():
         try:
             while True:
-                chunk = proc.stdout.read(1 << 16)
+                chunk = (proc.stdout.read1(1 << 16) if live
+                         else proc.stdout.read(1 << 16))
                 if not chunk:
                     break
                 yield chunk

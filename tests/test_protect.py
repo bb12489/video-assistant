@@ -158,7 +158,7 @@ def test_relay_fetches_rtsps_at_connect_time(client, psrc, monkeypatch):
         seen["cid"] = cid
         return "rtsps://nvr.lan:7441/tok"
 
-    def fake(cmd, mime, headers=None):
+    def fake(cmd, mime, headers=None, live=False):
         seen["cmd"] = cmd
         from fastapi.responses import Response
         return Response(b"x", media_type=mime)

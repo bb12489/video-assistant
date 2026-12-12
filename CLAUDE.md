@@ -235,7 +235,7 @@ work did not create; untouched. New work: branch off `master`.
   video copied, audio to AAC, `reencode: true` in the target for H.265 cameras
   (libx264, CPU heavy). Camera servers are **not** listed in `/api/sources`, so
   the existing screens do not try to browse them as libraries.
-  Checked locally: the exact ffmpeg command, run against a fake go2rtc serving
+  Also checked locally (before the real go2rtc test): the exact ffmpeg command, run against a fake go2rtc serving
   generated MP4 (H.264 with and without Opus audio): ts, mp4 and re-encode all
   produced valid H.264 + AAC (video-only stays video-only).
   One existing test changed on purpose: `test_builtin_sources_registered` now
@@ -253,10 +253,21 @@ work did not create; untouched. New work: branch off `master`.
   cannot reach in the RTSPS address (uiprotect has `override_connection_host`
   for this); not handled.
 
-- **Cameras have never run against a real go2rtc or camera.** go2rtc's API was
-  read from its source, not called. Live fMP4/TS from the relay on a real Cast
-  device is untested. Latency is unmeasured. The Basic auth header for go2rtc is
-  visible in the process list on the VA host.
+- **Cameras vs a real go2rtc (checked 2026-12-12):** go2rtc 1.10.0+dev
+  (revision 41e43dc) built from source and run on localhost with Basic auth and
+  `local_auth: true`, with a virtual test camera and a file-backed stream. Real
+  results: `GET /api/streams` shape matches the client; wrong or missing
+  credentials give 401 (client reports it); `frame.jpeg` returns a JPEG; our
+  ffmpeg relay command over `stream.mp4` produced valid H.264 (+AAC when the
+  stream has audio) as both mpegts and fragmented MP4, and the same worked
+  through a running VA server with a signed URL (a tampered signature got 403).
+  **Still untested:** a real camera, a real Cast/Android TV playing the relay,
+  and end-to-end latency on a TV. Note go2rtc skips auth for localhost unless
+  `local_auth: true`. The Basic auth header is visible in the VA host's process
+  list.
+- **Relay latency fix:** the shared `_stream_ffmpeg` waited to fill 64 KB before
+  sending, which delayed low-bitrate cameras by seconds; camera relays now pass
+  `live=True` (uses `read1`). Other relays are unchanged.
 - No Home Assistant camera entities, no PTZ, no recording, no motion events.
 
 - **The HA panel has never run in a real Home Assistant.** Login inside the frame

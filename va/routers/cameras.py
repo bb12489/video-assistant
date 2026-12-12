@@ -76,4 +76,4 @@ async def relay(src_id: int, name: str, exp: int, sig: str, fmt: str = "ts", re:
             raise HTTPException(502, str(e))
     from .playback import _stream_ffmpeg
     return _stream_ffmpeg(cmd, "video/mp4" if fmt == "mp4" else "video/mp2t",
-                          {"Cache-Control": "no-store"})
+                          {"Cache-Control": "no-store"}, live=True)
