@@ -87,6 +87,7 @@ const sections = [
     label: 'nav.explore',
     items: [
       { to: '/', icon: 'compass', title: 'nav.discover' },
+      { to: '/players', icon: 'tv-minimal', title: 'nav.players' },
       { to: '/search', icon: 'search', title: 'nav.search', badge: 'Ctrl K' },
       { to: '/browse', icon: 'folder', title: 'nav.browse' },
     ],

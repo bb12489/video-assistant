@@ -15,7 +15,14 @@
     "dark": "Oscuro",
     "light": "Claro"
   },
+  "nowPlaying": {
+    "playing": "Reproduciendo",
+    "paused": "En pausa",
+    "idle": "Libre",
+    "nothing": "No reproduce nada"
+  },
   "nav": {
+    "players": "Reproductores",
     "menu": "Menú",
     "more": "Más",
     "explore": "Explorar",
