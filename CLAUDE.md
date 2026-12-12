@@ -21,8 +21,8 @@ in the style of Music Assistant:
   TECHO5 screens, generic HA `media_player`, the web player, and now Android TV.
 - **Handoff** (planned): for streaming apps that cannot be streamed (Netflix,
   Disney Plus…), open the app on the player instead of touching the video.
-- **Catalog** (planned): Seerr (fallback TMDB) says which subscribed service has
-  a title, which picks the app and the search text.
+- **Catalog** (built, not yet used by the resolver): Seerr (fallback TMDB) says
+  which subscribed service has a title, which picks the app and the search text.
 
 The fork stays independent of upstream; good ideas may go back as PRs later.
 Companion repo: `bb12489/video-assistant-integration` (the HA custom
@@ -49,11 +49,12 @@ offer a Seerr request; else "unsupported" with a reason.
 | `providers/` | **Registries.** `base.py` (`SourceProvider`), `registry.py` (source and player-kind registries), `sources.py` (adapters for the 4 resolvers), `players.py` (the built-in player kinds and their profiles) |
 | `playback.py` | `resolve()` picks a source provider by `target["kind"]`; `_resolve_plex/_file/_darr/_darr_vod` still live here; play/stop/pause/seek; `_launch_on_ha` |
 | `players.py` | `PROFILES` (the live registry table), `can_direct_play`, `norm_container`, `stream_fmt`, `darr_norm_of` |
+| `catalog/` | **Catalog layer.** `base.py`/`models.py` (provider interface, `Availability`, `Service`, `TitleHit`), `seerr_catalog.py`, `tmdb_catalog.py` (fallback), `service_map.py` (catalog service name -> stable handoff key), `__init__.py` (facade: `where_to_watch`, `search`, `services`, `status`) |
 | `hadiscover.py` | Finds players from HA every ~2 min (TECHO5, Android TV, generic `ha`) |
 | `autoheal.py`, `landmines.py` | If direct play fails on a device, retry through the proxy and remember the combination |
 | `plex.py`, `fslib.py`, `dispatcharr.py`, `darrvod.py`, `epg.py` | Source implementations |
 | `transcode/` | ffmpeg proxy (`/transcode`), NVENC if available else CPU |
-| `routers/` | HTTP API (`/api/*`, OpenAPI at `/docs`) |
+| `routers/` | HTTP API (`/api/*`, OpenAPI at `/docs`); `routers/catalog.py` serves `/api/catalog/{status,search,services,availability}` |
 | `web/` | Vue SPA, built into `va/static` |
 
 Target kinds the resolver understands: `plex`, `file`, `darr` (live TV),
@@ -75,6 +76,13 @@ Target kinds the resolver understands: `plex`, `file`, `darr` (live TV),
 - **Deleting a discovered player dismisses its entity** (`ha:dismissed` in KV)
   so it does not come back. Rediscovery of a deleted player is blocked until
   that key is cleared.
+- **Catalog answers never contain a service's own title id**, only which
+  service has the title (Seerr and TMDB both give names/ids of services, not
+  deep links). Handoff therefore works at search level first. Any UI that shows
+  catalog data must show the JustWatch attribution (`catalog.ATTRIBUTION`,
+  included in every API answer).
+- **Name collision to avoid:** `va.catalog.services()` is a function, so the
+  service table module is called `service_map`, not `services`.
 - `autoheal.py` still names `plex`, `file`, `darrvod` directly; it is not yet
   driven by the registry.
 - Code comments and some strings are in Spanish (upstream). Whether to
@@ -123,12 +131,13 @@ Last updated: 2026-12-12.
 
 1. `main`: upstream at `eae66f8` (tag v1.0.0 plus a few commits).
 2. `refactor/provider-interfaces`: tests + provider/player-kind registries.
-3. `feature/androidtv-player`: Android TV kind (this branch).
+3. `feature/androidtv-player`: Android TV kind.
+4. `feature/catalog-layer`: Seerr/TMDB catalog, region + subscriptions settings.
 
 ### Done
 
-- 65 tests: direct-play decision, profile table (golden), resolve routing,
-  provider registries, Android TV discovery and format.
+- 107 tests: direct-play decision, profile table (golden), resolve routing,
+  provider registries, Android TV discovery and format, catalog (fake HTTP).
 - Source provider registry; `resolve()` no longer hard-codes the four kinds.
 - Player kinds registered in `va/providers/players.py`; `PROFILES` is the registry.
 - **Android TV player kind** (`androidtv`): conservative Cast profile (H.264,
@@ -138,7 +147,25 @@ Last updated: 2026-12-12.
   user overrides; remote-only entities are no longer offered as generic players
   (they cannot play URLs).
 
+- **Catalog layer**: `GET /api/catalog/{status,search,services,availability}`.
+  Seerr first (`/api/v1/movie|tv/{id}` -> `watchProviders` per country,
+  `/search`, `/watchproviders/*`, `X-Api-Key`), TMDB direct as fallback (adds
+  the rent list). Reuses the existing `seerrUrl`/`seerrApiKey`/`tmdbApiKey`
+  settings. New settings: `watchRegion` (ISO code, default US) and
+  `subscriptions` (list of catalog service ids). `where_to_watch` marks which
+  services you subscribe to and returns `usable` (included-with-subscription
+  and subscribed), each with a `handoff` key when the app is known.
+
 ### Not verified / known gaps
+
+- **Catalog code was written from Seerr's source and API spec, not run against
+  a live Seerr or TMDB.** Tests use fake HTTP. First thing to do with real
+  credentials: call `/api/catalog/availability` for a known title.
+- `service_map.py` aliases are from how TMDB usually names services; unverified.
+  `KNOWN_IDS` is empty. Fill it from a real `/api/catalog/services` answer.
+- No UI yet for picking subscriptions or region; use `PUT /api/settings`
+  (`subscriptions: [ids]`, `watchRegion`) after reading `/api/catalog/services`.
+- The resolver does not use the catalog yet (needs the handoff ladder).
 
 - **Android TV profile and fMP4-over-Cast are guesses from documentation.**
   Needs a real device test; loosen the profile (HEVC, MKV, AC-3) only after.
@@ -154,16 +181,33 @@ Last updated: 2026-12-12.
 
 ### Next (in order)
 
-1. Catalog layer: Seerr client (watch providers per title and region, via
-   `/movie/{id}` and `/tv/{id}`; TMDB fallback needs JustWatch attribution) plus
-   a "services I subscribe to" setting.
-2. Handoff ladder: one provider per streaming app, strategies title link ->
+1. Handoff ladder: one provider per streaming app, strategies title link ->
    search link -> app launch, in versioned data files; resolver reports the
    level reached; "test this app" probe. Start with Android TV, search level.
+2. Cross-client play status (see Requirements below).
 3. Camera source provider (go2rtc, WebRTC/HLS).
 4. Apple TV player and handoff providers (AirPlay and `pyatv`).
-5. Title-level links only where a reliable ID source exists.
-6. HA add-on packaging.
+5. Built-in Home Assistant player (see Requirements below).
+6. Title-level links only where a reliable ID source exists.
+7. HA add-on packaging.
+
+### Requirements from the owner (not yet designed in detail)
+
+- **Play status visible everywhere.** Whatever client looks at Video Assistant
+  (the HA integration, a companion app, the web UI) must see the same live
+  play status. Today `playback.now_playing()` builds a per-player snapshot by
+  polling HA states (`GET` in `routers/playback.py`), and there is **no push
+  channel** (no SSE/WebSocket from VA). Likely shape: one status model per
+  player (state, title, position, duration, via direct/proxy/handoff, source)
+  and a push stream every client subscribes to, with the HA integration's
+  coordinator as one consumer. Limit to remember: after a handoff to a
+  streaming app we only know "app opened" plus whatever the player's own HA
+  entity reports.
+- **Built-in player inside Home Assistant**, like Music Assistant: the server
+  acts as a player itself (the existing web player), hosted in an HA panel or
+  dashboard card, plus a media browser in the integration. Browsers decode
+  fewer codecs than Android TV, so expect more transcoding (probably HLS).
+  Streaming-app titles stay handoff-only.
 
 ### Open decisions
 

@@ -25,6 +25,10 @@ de las series; "popup" = la ventana flotante de siempre.
 `seerrUrl`/`seerrApiKey`: tu Overseerr/Seerr para el botón «pedir» de las
 fichas TMDB (las series/pelis que aún no tienes). Vacíos = sin botón.
 
+`watchRegion`: país (ISO 3166-1, p. ej. US, ES) para saber en qué servicios
+está un título. `subscriptions`: ids de catálogo (TMDB) de los servicios de
+streaming a los que estás suscrito; el resolutor solo propone esas apps.
+
 `omdbApiKey`: clave de OMDb (gratis en omdbapi.com) para enseñar también la
 valoración de IMDb y Rotten Tomatoes en las fichas TMDB. Vacía = solo TMDB.
 
@@ -60,6 +64,7 @@ DEFAULTS = {"pgsSubs": False, "groupSync": True, "tmdbApiKey": "",
             "epgDays": 30, "epgRefreshMins": 30, "movieDetail": "page",
             "seerrUrl": "", "seerrApiKey": "", "omdbApiKey": "",
             "haUrl": "", "haToken": "",
+            "watchRegion": "US", "subscriptions": [],
             "partRegex": PART_RX_DEFAULT, "cutRegex": CUT_RX_DEFAULT,
             "junkRegex": ""}
 # márgenes de los ajustes numéricos (min, max) al guardar
@@ -104,6 +109,15 @@ def save(db: Session, patch: dict) -> dict:
             val = patch[k]
             if isinstance(default, bool):
                 cfg[k] = bool(val)
+            elif isinstance(default, list):
+                # lista de ids numéricos (sin duplicados, ordenada)
+                ids = set()
+                for x in (val if isinstance(val, (list, tuple)) else []):
+                    try:
+                        ids.add(int(x))
+                    except (TypeError, ValueError):
+                        pass
+                cfg[k] = [str(i) for i in sorted(ids)]
             elif isinstance(default, int):
                 try:
                     lo, hi = INT_RANGES.get(k, (1, 10 ** 9))
@@ -112,6 +126,8 @@ def save(db: Session, patch: dict) -> dict:
                     pass
             else:
                 cfg[k] = str(val or "")
+    reg = str(cfg.get("watchRegion") or "").strip().upper()
+    cfg["watchRegion"] = reg if re.fullmatch(r"[A-Z]{2}", reg) else DEFAULTS["watchRegion"]
     if cfg.get("movieDetail") not in ("page", "popup"):
         cfg["movieDetail"] = DEFAULTS["movieDetail"]
     for k, que in REGEX_KEYS.items():
