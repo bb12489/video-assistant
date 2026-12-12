@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "note": "Handoff data. Nothing here has been run on a real device. Every strategy and package name is verified=false until someone confirms it on hardware and sets last_confirmed. Do not add title-level links without a reliable id source.",
+  "apps": {
+    "netflix": {
+      "label": "Netflix",
+      "androidtv": {
+        "package": "com.netflix.ninja",
+        "strategies": [
+          {"level": "search", "url": "https://www.netflix.com/search?q={query}", "verified": false, "last_confirmed": null}
+        ]
+      }
+    },
+    "disney_plus": {"label": "Disney+", "androidtv": {"package": "com.disney.disneyplus", "strategies": []}},
+    "max": {"label": "Max", "androidtv": {"package": "com.wbd.stream", "strategies": []}},
+    "prime_video": {"label": "Prime Video", "androidtv": {"package": "com.amazon.amazonvideo.livingroom", "strategies": []}},
+    "hulu": {"label": "Hulu", "androidtv": {"package": "com.hulu.plus", "strategies": []}},
+    "apple_tv_plus": {"label": "Apple TV+", "androidtv": {"package": "com.apple.atve.androidtv.appletv", "strategies": []}},
+    "paramount_plus": {"label": "Paramount+", "androidtv": {"package": "com.cbs.ott", "strategies": []}},
+    "peacock": {"label": "Peacock", "androidtv": {"package": "com.peacocktv.peacockandroid", "strategies": []}},
+    "youtube": {
+      "label": "YouTube",
+      "androidtv": {
+        "package": "com.google.android.youtube.tv",
+        "strategies": [
+          {"level": "search", "url": "https://www.youtube.com/results?search_query={query}", "verified": false, "last_confirmed": null}
+        ]
+      }
+    }
+  }
+}
