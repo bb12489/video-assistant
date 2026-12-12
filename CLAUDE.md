@@ -324,6 +324,12 @@ work did not create; untouched. New work: branch off `master`.
   what this repo assumes about Android TV, prefer what is known to work, and say
   so in Status. Jellyfin is also on the planned-sources list. Not started; the
   agent has not seen that setup.
+  - The owner also recalls that the YouTube part uses **Home Assistant's own
+    YouTube integration**, which needs a **Google Cloud project with API access**
+    set up by the user (more involved, but documented by Home Assistant). This is
+    the owner's memory, not checked: verify what that integration actually
+    provides (browsing/search versus playback) in HA's docs and source before
+    relying on it, and prefer it over our guessed YouTube search URL if it works.
 
 ### Requirements from the owner (not yet designed in detail)
 
